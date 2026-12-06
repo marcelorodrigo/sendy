@@ -1,0 +1,26 @@
+# Sendy against a database that already exists elsewhere.
+# Never started or managed by this file; only the container is.
+services:
+  sendy:
+    image: marcelorodrigo/sendy:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      SENDY_URL: "https://newsletters.example.com"
+      MYSQL_HOST: "db.example.com"
+      MYSQL_PORT: "3306"
+      MYSQL_USER: "sendy"
+      MYSQL_PASSWORD: "change-me"
+      MYSQL_DATABASE: "sendy"
+      MYSQL_CHARSET: "utf8mb4"
+      # TRUSTED_PROXY: "local"   # when something proxies to this container
+    volumes:
+      - sendy_uploads:/var/www/html/uploads
+      # - sendy_locale:/var/www/html/locale   # see docs/translations.md
+    extra_hosts:
+      # Lets MYSQL_HOST=host.docker.internal reach a database on the Docker host.
+      - "host.docker.internal:host-gateway"
+
+volumes:
+  sendy_uploads:

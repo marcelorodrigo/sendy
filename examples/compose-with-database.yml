@@ -1,0 +1,38 @@
+# Sendy with a database in the same Compose project.
+# Replace SENDY_URL and every password before using this.
+services:
+  sendy:
+    image: marcelorodrigo/sendy:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      SENDY_URL: "https://newsletters.example.com"
+      MYSQL_HOST: "mysql"
+      MYSQL_USER: "sendy"
+      MYSQL_PASSWORD: "change-me"
+      MYSQL_DATABASE: "sendy"
+      # MYSQL_PORT: "3306"
+      # MYSQL_CHARSET: "utf8mb4"
+      # SENDY_COOKIE_DOMAIN: ""
+      # TRUSTED_PROXY: "local"   # when something proxies to this container
+    volumes:
+      - sendy_uploads:/var/www/html/uploads
+      # - sendy_locale:/var/www/html/locale   # see docs/translations.md
+    depends_on:
+      - mysql
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: "change-me-too"
+      MYSQL_DATABASE: "sendy"
+      MYSQL_USER: "sendy"
+      MYSQL_PASSWORD: "change-me"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+volumes:
+  sendy_uploads:
+  mysql_data:
