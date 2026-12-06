@@ -60,7 +60,8 @@ Conventions:
 - Runnable examples belong in `examples/`; only short illustrative snippets stay inline.
 - Never hardcode a Sendy version in prose. `latest` for the current release, `X.Y.Z` as a pattern.
 - File names, paths and variables must match `includes/config.php` and the `Dockerfile`; if you add
-  an environment variable, add it to `docs/reference.md` in the same pull request.
+  an environment variable, add it to `docs/reference.md` and to the README's configuration table in
+  the same pull request. The docs check fails otherwise.
 
 ## Running the checks
 
@@ -68,9 +69,10 @@ Conventions:
 bash .github/scripts/check-docs.sh
 ```
 
-It verifies that relative links resolve, that every `getenv()` in `includes/config.php` is
-documented in `docs/reference.md`, and that the example Compose files are valid. The same script
-runs on pull requests; CI also builds both architectures and boots the container.
+It verifies that relative links and their anchors resolve, that every `getenv()` in
+`includes/config.php` appears in both `docs/reference.md` and the README's configuration table, and
+that the example Compose files are valid. The same script runs on pull requests; CI also builds both
+architectures and boots the container.
 
 ## Pull requests
 

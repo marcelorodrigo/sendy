@@ -23,19 +23,23 @@ unprivileged user, background jobs included, and configuration through environme
 - 🌍 **Translations**: Support for custom Sendy translations
 - 🏗️ **Multi-Architecture**: `amd64` and `arm64` native support
 
-## Quick start
-
-You need a Sendy license and a MySQL-compatible database. Pick the path that matches your
-situation:
+## Where to start
 
 | Your situation | Start here |
 |----------------|------------|
 | Empty database, new installation | [Fresh install](docs/fresh-install.md) |
 | Database already exists (host, VM or managed service) | [Existing database](docs/existing-database.md) |
 | Sendy already runs somewhere, moving it into Docker | [Migrating to Docker](docs/migrating-from-self-hosted.md) |
+| Upgrading to a new Sendy release | [Upgrading](docs/upgrading.md) |
+| Backing up before you change anything | [Backups](docs/backups.md) |
+| Behind a reverse proxy or Cloudflare | [Reverse proxy](docs/reverse-proxy.md) |
+| Something is broken | [Troubleshooting](docs/troubleshooting.md) |
 
-Both paths end in the same place: the container runs, `SENDY_URL` points at your licensed
-domain, and you complete the install in the browser at `/_install.php`.
+You need a Sendy license and a MySQL-compatible database. Every path ends in the same place: the
+container runs, `SENDY_URL` points at your licensed domain, and you complete the install in the
+browser at `/_install.php` (or land on the login page if the database is already populated).
+
+## Quick start
 
 ### With Docker Compose
 
@@ -103,16 +107,28 @@ The container listens on unprivileged ports: publish `8080` (HTTP) yourself and 
 TLS in a reverse proxy, or see
 [advanced HTTPS inside the container](docs/reverse-proxy.md#terminating-https-inside-the-container).
 
-## Essential configuration
+## Configuration
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `SENDY_URL` | Yes | URL of your installation, no trailing slash. Must match the domain your license is registered to. |
-| `MYSQL_HOST` | Yes | Database hostname. Defaults to `mysql` when omitted. |
-| `MYSQL_USER` | Yes | Database user. |
-| `MYSQL_PASSWORD` | Yes | Database password. |
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `SENDY_URL` | Yes | — | URL of your installation, no trailing slash. Must match the domain your license is registered to. |
+| `MYSQL_HOST` | Yes | `mysql` | Database hostname. |
+| `MYSQL_USER` | Yes | — | Database user. |
+| `MYSQL_PASSWORD` | Yes | — | Database password. |
+| `MYSQL_DATABASE` | No | `sendy` | Database name. |
+| `MYSQL_PORT` | No | `3306` | Database port. |
+| `MYSQL_CHARSET` | No | `utf8mb4` | Database character set; `utf16` for Chinese or Vietnamese data. |
+| `SENDY_COOKIE_DOMAIN` | No | empty | Cookie domain. Rarely needs changing. |
 
-All variables, ports, volumes and paths are listed in the
+Inherited from the base image and worth knowing:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `TRUSTED_PROXY` | `cloudflare` | Which proxy to trust for the client IP: `cloudflare`, `sucuri`, `local` or `off`. Use `local` behind your own proxy. |
+| `SSL_MODE` | `off` | `mixed` adds HTTPS on `8443`, `full` redirects `8080` to HTTPS. Without it, `8443` serves plain HTTP. |
+| `TZ` | UTC | Time zone for log timestamps and the job schedule. |
+
+Ports, volumes, paths, the health check and the image contents are listed in the
 [reference](docs/reference.md).
 
 ## Image tags

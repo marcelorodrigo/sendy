@@ -10,6 +10,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
+# The README duplicates the configuration table on purpose; the variable check keeps it honest.
 errors="$(mktemp)"
 trap 'rm -f "$errors"' EXIT
 
@@ -67,17 +68,19 @@ done < <(git ls-files --cached --others --exclude-standard '*.md')
 echo "    checked ${link_count} relative links"
 
 echo "==> Checking that every config.php environment variable is documented"
-documented="docs/reference.md"
+documented_files="docs/reference.md README.md"
 variables="$(grep -oE "getenv\('[A-Za-z0-9_]+'\)" includes/config.php \
   | sed -E "s/getenv\('([^']+)'\)/\1/" \
   | sort -u)"
 while IFS= read -r var; do
   [ -n "$var" ] || continue
-  if ! grep -q "\`${var}\`" "$documented"; then
-    fail "${documented}: environment variable '${var}' is missing"
-  fi
+  for documented in $documented_files; do
+    if ! grep -q "\`${var}\`" "$documented"; then
+      fail "${documented}: environment variable '${var}' is missing"
+    fi
+  done
 done <<<"$variables"
-echo "    checked $(printf '%s\n' "$variables" | grep -c .) variables"
+echo "    checked $(printf '%s\n' "$variables" | grep -c .) variables in ${documented_files}"
 
 echo "==> Validating example Compose files"
 for example in examples/*.yml; do
