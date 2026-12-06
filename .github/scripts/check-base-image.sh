@@ -23,9 +23,14 @@ fail() {
 }
 
 echo "==> Checking the pinned base image"
-from_ref="$(grep -E '^FROM +serversideup/php:' Dockerfile | tail -n1 | awk '{print $2}')"
+from_ref="$(grep -E '^FROM +serversideup/php:' Dockerfile | tail -n1 | awk '{print $2}' || true)"
 if [ -z "$from_ref" ]; then
   fail "Dockerfile: no 'FROM serversideup/php:<tag>' line found"
+  echo "Base image check failed." >&2
+  exit 1
+fi
+if [ "${from_ref#*@}" != "$from_ref" ]; then
+  fail "Dockerfile: base image '${from_ref}' is digest-pinned; this check compares tags, so pin a release tag instead"
   echo "Base image check failed." >&2
   exit 1
 fi
@@ -34,17 +39,13 @@ tag="${from_ref#serversideup/php:}"
 # A pinned release tag looks like 8.6-fpm-apache-v5.2.4. A floating tag such as
 # 8.6-fpm-apache is rebuilt in place, so what shipped yesterday is not what
 # ships tomorrow, and nothing here can detect that quietly.
-case "$tag" in
-  *-v[0-9]*.[0-9]*.[0-9]*) ;;
-  *) fail "Dockerfile: base image '${tag}' is not pinned to a release tag (expected <php>-<variation>-v<release>)" ;;
-esac
-
-case "$tag" in
-  *-fpm-apache-*) ;;
-  *) fail "Dockerfile: base image '${tag}' is not an fpm-apache variation" ;;
-esac
-
-php_version="${tag%%-*}"
+pin_pattern='^([0-9]+\.[0-9]+)-fpm-apache-v([0-9]+)\.([0-9]+)\.([0-9]+)$'
+if ! [[ "$tag" =~ $pin_pattern ]]; then
+  fail "Dockerfile: base image '${tag}' is not a pinned fpm-apache release tag (expected <php>-fpm-apache-v<release>)"
+  echo "Base image check failed." >&2
+  exit 1
+fi
+php_version="${BASH_REMATCH[1]}"
 echo "    tag: ${tag} (PHP ${php_version})"
 
 echo "==> Checking the OCI labels agree with the pin"
@@ -72,21 +73,23 @@ fi
 # FROM line and leaves the labels and prose on the old version. Only PHP is
 # matched, so other version numbers (MySQL, Sendy) are ignored.
 echo "==> Checking for stale PHP versions"
-old_versions="$(grep -rhoE '(PHP |php:)[0-9]+\.[0-9]+' Dockerfile README.md docs/reference.md \
+stale_files="$(git ls-files 'Dockerfile' '*.md' 2>/dev/null || true)"
+old_versions="$(grep -hoE '(PHP |php:)[0-9]+\.[0-9]+' $stale_files \
   | grep -oE '[0-9]+\.[0-9]+' \
   | sort -u | grep -vx "${php_version}" || true)"
 for stale in $old_versions; do
-  fail "PHP ${stale} is still referenced in Dockerfile, README.md or docs/reference.md while the base image is ${php_version}"
+  where="$(grep -lE "(PHP |php:)${stale}([^0-9.]|$)" $stale_files | tr '\n' ' ' | sed 's/ $//' || true)"
+  fail "PHP ${stale} is still referenced in ${where:-the repository} while the base image is ${php_version}"
 done
 
 if [ "${CHECK_REMOTE:-0}" = "1" ]; then
   echo "==> Checking the tag exists in the registry"
-  if command -v docker >/dev/null 2>&1; then
+  if docker buildx version >/dev/null 2>&1; then
     if ! docker buildx imagetools inspect "docker.io/serversideup/php:${tag}" >/dev/null 2>&1; then
-      fail "serversideup/php:${tag} could not be resolved from the registry"
+      fail "serversideup/php:${tag} could not be resolved from the registry (missing, or the registry is unreachable)"
     fi
   else
-    echo "    skipped: docker not available" >&2
+    echo "    skipped: docker buildx is not available" >&2
   fi
 fi
 

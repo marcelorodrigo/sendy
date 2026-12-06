@@ -45,13 +45,16 @@ jobs:
         run: bash .github/scripts/check-base-image.sh
 
   build-and-smoke-test:
-    # GitHub withholds repository secrets from Dependabot-triggered runs, so the
-    # Sendy download would fail on an empty license key and report an error that
-    # has nothing to do with the change. Push the bump from your own branch
-    # instead. The `base-image` job still covers it.
+    # GitHub withholds repository secrets from runs triggered by a Dependabot pull
+    # request, so the Sendy download would fail on an empty license key and report
+    # a sendy.co error that has nothing to do with the change. Push the bump from
+    # your own branch instead. The `base-image` job still covers it.
+    #
+    # `pull_request.user.login`, not `github.actor`: a maintainer re-running the
+    # workflow makes the actor the maintainer.
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.actor != 'dependabot[bot]'
+      github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -194,9 +197,10 @@ jobs:
           echo "Boot smoke test passed."
 
   build-arm64:
+    # Same reason as build-and-smoke-test above.
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.actor != 'dependabot[bot]'
+      github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read
