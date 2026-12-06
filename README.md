@@ -5,6 +5,12 @@
 Run [Sendy](https://sendy.co/?ref=AQhuL) as a Docker container: Apache + PHP-FPM on an
 unprivileged user, background jobs included, and configuration through environment variables.
 
+## What is Sendy?
+
+[Sendy](https://sendy.co/?ref=AQhuL) is a self-hosted email newsletter application that lets you send trackable emails via Amazon
+Simple Email Service (SES). This makes it possible for you to send authenticated bulk emails at an insanely low price
+without sacrificing deliverability.
+
 ## Features
 
 - 🏭 **Production Ready**: Apache/PHP image based on ServerSideUp/PHP images
@@ -155,18 +161,18 @@ These documents cover the Docker image: running it, connecting a database, stora
 upgrades. Configuring Sendy itself — Amazon SES, lists, campaigns — is documented by
 [Sendy](https://sendy.co/get-started?ref=AQhuL).
 
+## Community Contribution
+
+This is a **community maintained Docker image** and is **not an official Sendy product** or endorsed by Sendy.
+It is provided _as-is_ for community use.
+
+For official Sendy licensing, support and documentation: please visit [Sendy.co](https://sendy.co/?ref=AQhuL).
+
 ## Your data
 
 This project only packages Sendy. Your database and uploaded files are your responsibility:
 take a backup before every upgrade and verify that you can restore it. See
 [Backups](docs/backups.md).
-
-## Community contribution
-
-This is a **community maintained Docker image**. It is not an official Sendy product and is not
-endorsed by Sendy. It is provided _as-is_.
-
-For Sendy licensing, support and product documentation, visit [Sendy.co](https://sendy.co/?ref=AQhuL).
 
 ## License
 
