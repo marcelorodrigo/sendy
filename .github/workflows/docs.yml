@@ -11,6 +11,7 @@ on:
       - 'CONTRIBUTING.md'
       - 'includes/config.php'
       - '.github/scripts/check-docs.sh'
+      - '.github/scripts/check-base-image.sh'
       - '.github/workflows/docs.yml'
 
 concurrency:
@@ -33,3 +34,6 @@ jobs:
 
       - name: Run documentation checks
         run: bash .github/scripts/check-docs.sh
+
+      - name: Check the pinned base image is documented consistently
+        run: bash .github/scripts/check-base-image.sh

@@ -15,14 +15,43 @@ on:
       - '.github/workflows/build-and-push.yml'
       - '.github/workflows/check-sendy-release.yml'
       - '.github/actions/resolve-sendy-version/**'
+      - '.github/scripts/check-base-image.sh'
 
 concurrency:
   group: pr-build-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
+  # Needs no secrets, so it is the one build-related check Dependabot pull
+  # requests can run. See the `if:` on the two build jobs below.
+  base-image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          show-progress: false
+          fetch-tags: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Check the pinned base image
+        env:
+          CHECK_REMOTE: "1"
+        run: bash .github/scripts/check-base-image.sh
+
   build-and-smoke-test:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # GitHub withholds repository secrets from Dependabot-triggered runs, so the
+    # Sendy download would fail on an empty license key and report an error that
+    # has nothing to do with the change. Push the bump from your own branch
+    # instead. The `base-image` job still covers it.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -165,7 +194,9 @@ jobs:
           echo "Boot smoke test passed."
 
   build-arm64:
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read

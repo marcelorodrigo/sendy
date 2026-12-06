@@ -67,12 +67,19 @@ Conventions:
 
 ```bash
 bash .github/scripts/check-docs.sh
+bash .github/scripts/check-base-image.sh
 ```
 
-It verifies that relative links and their anchors resolve, that every `getenv()` in
+The first verifies that relative links and their anchors resolve, that every `getenv()` in
 `includes/config.php` appears in both `docs/reference.md` and the README's configuration table, and
-that the example Compose files are valid. The same script runs on pull requests; CI also builds both
-architectures and boots the container.
+that the example Compose files are valid.
+
+The second verifies that the pinned base image, its OCI labels, the README and `docs/reference.md`
+all name the same PHP version, and that no stale one is left behind. It needs no license key, so it
+runs on every pull request, including Dependabot's. Set `CHECK_REMOTE=1` to also confirm the pinned
+tag resolves in the registry.
+
+The same scripts run on pull requests; CI also builds both architectures and boots the container.
 
 ## Pull requests
 
