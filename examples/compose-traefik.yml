@@ -1,0 +1,65 @@
+# Sendy behind Traefik, which obtains and renews the certificate.
+# Replace the domain and the ACME e-mail address. Only Traefik publishes ports.
+services:
+  sendy:
+    image: marcelorodrigo/sendy:latest
+    restart: unless-stopped
+    environment:
+      SENDY_URL: "https://newsletters.example.com"
+      MYSQL_HOST: "mysql"
+      MYSQL_USER: "sendy"
+      MYSQL_PASSWORD: "change-me"
+      MYSQL_DATABASE: "sendy"
+      # Traffic arrives from Traefik, not from Cloudflare.
+      TRUSTED_PROXY: "local"
+    volumes:
+      - sendy_uploads:/var/www/html/uploads
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.sendy.rule=Host(`newsletters.example.com`)"
+      - "traefik.http.routers.sendy.entrypoints=websecure"
+      - "traefik.http.routers.sendy.tls.certresolver=letsencrypt"
+      - "traefik.http.services.sendy.loadbalancer.server.port=8080"
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: "change-me-too"
+      MYSQL_DATABASE: "sendy"
+      MYSQL_USER: "sendy"
+      MYSQL_PASSWORD: "change-me"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  traefik:
+    image: traefik:v3
+    restart: unless-stopped
+    command:
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
+      - "--entrypoints.websecure.address=:443"
+      - "--certificatesresolvers.letsencrypt.acme.email=you@example.com"
+      - "--certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json"
+      - "--certificatesresolvers.letsencrypt.acme.httpchallenge=true"
+      - "--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - traefik_data:/letsencrypt
+    networks:
+      - proxy
+
+networks:
+  proxy:
+
+volumes:
+  sendy_uploads:
+  mysql_data:
+  traefik_data:

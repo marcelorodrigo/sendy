@@ -1,11 +1,11 @@
+# Development/demo setup. See examples/ and docs/ for documented deployments.
 services:
   sendy:
     image: marcelorodrigo/sendy:latest
     ports:
-      - "80:8080"
-      - "443:8443"
+      - "8080:8080"
     environment:
-      SENDY_URL: "http://localhost"
+      SENDY_URL: "http://localhost:8080"
       MYSQL_HOST: "mysql"
       MYSQL_USER: "sendy"
       MYSQL_PASSWORD: "changeme"
@@ -16,19 +16,19 @@ services:
       # TRUSTED_PROXY: "local"  # Set when behind a reverse proxy (cloudflare|sucuri|local|off)
     volumes:
       - sendy_uploads:/var/www/html/uploads
-      # - ./locale:/var/www/html/locale  # Optional: provide custom translations (see LOCALE.md)
+      # - ./locale:/var/www/html/locale  # Optional: custom translations, see docs/translations.md
     depends_on:
       - mysql
 
   mysql:
-    image: mysql:8.0
+    image: mysql:8.4
     environment:
       MYSQL_ROOT_PASSWORD: rootpassword
       MYSQL_DATABASE: sendy
       MYSQL_USER: sendy
       MYSQL_PASSWORD: changeme
     volumes:
-       - mysql_data:/var/lib/mysql
+      - mysql_data:/var/lib/mysql
 
 volumes:
   sendy_uploads:

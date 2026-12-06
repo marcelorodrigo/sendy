@@ -2,81 +2,52 @@
 
 [![Check out Sendy, a self hosted newsletter app that lets you send emails 100x cheaper via Amazon SES.](https://sendy.co/images/banners/728x90_var2.jpg)](https://sendy.co/?ref=AQhuL)
 
-## What is Sendy?
+Run [Sendy](https://sendy.co/?ref=AQhuL) as a Docker container: Apache + PHP-FPM on an
+unprivileged user, background jobs included, and configuration through environment variables.
 
-[Sendy](https://sendy.co/?ref=AQhuL) is a self-hosted email newsletter application that lets you send trackable emails via Amazon
-Simple Email Service (SES). This makes it possible for you to send authenticated bulk emails at an insanely low price
-without sacrificing deliverability.
+## Quick start
 
-## Community Contribution
+You need a Sendy license and a MySQL-compatible database. Pick the path that matches your
+situation:
 
-This is a **community maintained Docker image** and is **not an official Sendy product** or endorsed by Sendy.
-It is provided _as-is_ for community use.
+| Your situation | Start here |
+|----------------|------------|
+| Empty database, new installation | [Fresh install](docs/fresh-install.md) |
+| Database already exists (host, VM or managed service) | [Existing database](docs/existing-database.md) |
+| Sendy already runs somewhere, moving it into Docker | [Migrating to Docker](docs/migrating-from-self-hosted.md) |
 
-For official Sendy licensing, support and documentation: please visit [Sendy.co](https://sendy.co/?ref=AQhuL).
+Both paths end in the same place: the container runs, `SENDY_URL` points at your licensed
+domain, and you complete the install in the browser at `/_install.php`.
 
-## Features
+### With Docker Compose
 
-- 🏭 **Production Ready**: Apache/PHP image based on ServerSideUp/PHP images
-- ⚡ **High Performance**: Fine-tuned for optimal performance with `opcache` optimized for production
-- 🔒 **Security**: Runs as non-root user
-- 💚 **Health Checks**: Native health check support
-- ⚙️ **Easy Configuration**: Simple and intuitive setup
-- ☁️ **CloudFlare Support**: Native CloudFlare support with real IP addresses from trusted proxies
-- 📊 **Unified Logging**: All logs directed to STDOUT & STDERR for centralized output
-- 🔧 **Intelligent Init System**: Apache + FPM + s6 overlay
-- ✅ **Validation**: Required configuration validation on start-up to prevent mistakes
-- 🌐 **Web Server Features**: `.htaccess` support with `mod_rewrite` enabled
-- 📦 **PHP Extensions**: All PHP extensions required by Sendy installed and enabled
-- 🚀 **Latest PHP**: PHP 8.5 with opcache enabled
-- 💾 **Volume Support**: Support for `/var/www/html/uploads` and `/var/www/html/locale` volumes
-- 🌍 **Translations**: Support for custom Sendy translations
-- 🏗️ **Multi-Architecture**: `amd64` and `arm64` native support
-
-## Quick Start
-If you already have a `MySQL` database for `Sendy`, you can run the container with the following command.
-```bash
-docker run -d \
-  -e SENDY_URL=https://newsletters.example.com \
-  -e MYSQL_HOST=db.example.com \
-  -e MYSQL_USER=sendy \
-  -e MYSQL_PASSWORD=Pl3ase_Ch8nge_Me \
-  -e MYSQL_DATABASE=sendy \
-  -v sendy_uploads:/var/www/html/uploads \
-  -p 80:8080 \
-  -p 443:8443 \
-  marcelorodrigo/sendy:latest
-```
-
-## Docker Compose
-A full example with `MySQL` using `docker-compose` is provided below.
+The smallest setup that works, including a database. Save as `compose.yml` and replace the
+passwords and the URL:
 
 ```yaml
 services:
   sendy:
     image: marcelorodrigo/sendy:latest
     ports:
-      - "80:8080"
-      - "443:8443"
+      - "8080:8080"
     environment:
       SENDY_URL: "https://newsletters.example.com"
       MYSQL_HOST: "mysql"
       MYSQL_USER: "sendy"
-      MYSQL_PASSWORD: "Pl3ase_Ch8nge_Me"
+      MYSQL_PASSWORD: "change-me"
       MYSQL_DATABASE: "sendy"
     volumes:
       - sendy_uploads:/var/www/html/uploads
-      # - ./locale:/var/www/html/locale  # Optional: provide custom translations (see doc/LOCALE.md)
     depends_on:
       - mysql
 
   mysql:
     image: mysql:8.4
     environment:
-      MYSQL_ROOT_PASSWORD: ThisIsAS7rongR00tPassw0rd
-      MYSQL_DATABASE: sendy
-      MYSQL_USER: sendy
-      MYSQL_PASSWORD: Pl3ase_Ch8nge_Me
+      MYSQL_ROOT_PASSWORD: "change-me-too"
+      MYSQL_DATABASE: "sendy"
+      MYSQL_USER: "sendy"
+      MYSQL_PASSWORD: "change-me"
     volumes:
       - mysql_data:/var/lib/mysql
 
@@ -85,60 +56,89 @@ volumes:
   mysql_data:
 ```
 
-## Image Tags
+```bash
+docker compose up -d
+docker compose logs -f sendy
+```
+
+Then open your `SENDY_URL` and follow the installer.
+
+### With Docker only
+
+Already have a database? Create the uploads volume and start the container:
+
+```bash
+docker volume create sendy_uploads
+
+docker run -d --name sendy \
+  -e SENDY_URL=https://newsletters.example.com \
+  -e MYSQL_HOST=db.example.com \
+  -e MYSQL_USER=sendy \
+  -e MYSQL_PASSWORD=change-me \
+  -e MYSQL_DATABASE=sendy \
+  -v sendy_uploads:/var/www/html/uploads \
+  -p 8080:8080 \
+  marcelorodrigo/sendy:latest
+```
+
+The container listens on unprivileged ports: publish `8080` (HTTP) yourself and terminate
+TLS in a reverse proxy, or see
+[advanced HTTPS inside the container](docs/reverse-proxy.md#terminating-https-inside-the-container).
+
+## Essential configuration
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `SENDY_URL` | Yes | URL of your installation, no trailing slash. Must match the domain your license is registered to. |
+| `MYSQL_HOST` | Yes | Database hostname. Defaults to `mysql` when omitted. |
+| `MYSQL_USER` | Yes | Database user. |
+| `MYSQL_PASSWORD` | Yes | Database password. |
+
+All variables, ports, volumes and paths are listed in the
+[reference](docs/reference.md).
+
+## Image tags
 
 | Tag | Description |
 |-----|-------------|
-| `latest` | The most recent Sendy release. Rebuilt each time a new Sendy version is published. |
-| `X.Y.Z` | Pinned to that Sendy release (for example `7.1.7`). For fully reproducible deployments, pin the image digest (`marcelorodrigo/sendy@sha256:...`), because a tag can be republished with different image contents. |
+| `latest` | The current Sendy release. |
+| `X.Y.Z` | The Sendy release with that version number. |
 
-Only the current Sendy release is published. The Sendy download endpoint serves the latest
-version your license is entitled to, so older release tags are not rebuilt automatically. Browse
-all available tags on [Docker Hub](https://hub.docker.com/r/marcelorodrigo/sendy/tags).
+The tag always matches the Sendy version inside the image: `7.1.9` contains Sendy 7.1.9. For
+fully reproducible deployments, pin the digest (`marcelorodrigo/sendy@sha256:...`), because a
+tag can be republished with different image contents. Only the current release is published,
+because Sendy's download endpoint only serves the latest version a license is entitled to.
+Browse all tags on [Docker Hub](https://hub.docker.com/r/marcelorodrigo/sendy/tags).
 
-## Environment Variables
+## Documentation
 
-| Variable | Required | Default | Description |
-|----------|----------|---------|-------------|
-| `SENDY_URL` | Yes | - | URL to your Sendy installation (without the trailing slash) |
-| `MYSQL_HOST` | No | `mysql` | MySQL hostname |
-| `MYSQL_USER` | Yes | - | MySQL username |
-| `MYSQL_PASSWORD` | Yes | - | MySQL password |
-| `MYSQL_DATABASE` | No | `sendy` | MySQL database name |
-| `MYSQL_PORT` | No | `3306` | MySQL port |
-| `MYSQL_CHARSET` | No | `utf8mb4` | Database character set |
-| `SENDY_COOKIE_DOMAIN` | No | `''` | Cookie domain (rarely needs changing) |
-| `TRUSTED_PROXY` | No | `cloudflare` | Reverse proxy IPs trusted to pass the real client IP: `cloudflare`, `sucuri`, `local`, or `off`. Set to `local` when running behind your own reverse proxy (Traefik, nginx, Caddy, etc.) |
+- [Fresh install](docs/fresh-install.md) · [Existing database](docs/existing-database.md) · [Migrating to Docker](docs/migrating-from-self-hosted.md)
+- [Upgrading](docs/upgrading.md) · [Backups](docs/backups.md) · [Reverse proxy](docs/reverse-proxy.md)
+- [Translations](docs/translations.md) · [Background jobs](docs/background-jobs.md) · [Troubleshooting](docs/troubleshooting.md)
+- [Reference](docs/reference.md) · [All documentation](docs/README.md)
 
-## Custom Translations
+These documents cover the Docker image: running it, connecting a database, storage, proxying and
+upgrades. Configuring Sendy itself — Amazon SES, lists, campaigns — is documented by
+[Sendy](https://sendy.co/get-started?ref=AQhuL).
 
-Sendy includes English (en_US) translations by default.
-To provide custom translations or add additional languages, see [LOCALE.md](doc/LOCALE.md) for detailed instructions.
+## Your data
+
+This project only packages Sendy. Your database and uploaded files are your responsibility:
+take a backup before every upgrade and verify that you can restore it. See
+[Backups](docs/backups.md).
+
+## Community contribution
+
+This is a **community maintained Docker image**. It is not an official Sendy product and is not
+endorsed by Sendy. It is provided _as-is_.
+
+For Sendy licensing, support and product documentation, visit [Sendy.co](https://sendy.co/?ref=AQhuL).
 
 ## License
 
-The Docker packaging in this repository is released under the [MIT License](LICENSE).
-Sendy itself is commercial software and requires a valid Sendy license. This project is
-not affiliated with or endorsed by Sendy.
+The Docker packaging in this repository is released under the [MIT License](LICENSE). Sendy
+itself is commercial software and requires a valid Sendy license.
 
-## Building Your Own Image
+## Building your own image
 
-You can build your own image by cloning this repository. A Sendy license is required to use the application.
-
-```bash
-git clone https://github.com/marcelorodrigo/sendy.git
-cd sendy
-export SENDY_LICENSE_KEY=your_license_key_here
-export SENDY_VERSION=7.1.7  # must match the version your license downloads
-docker build \
-  --build-arg SENDY_VERSION="${SENDY_VERSION}" \
-  --secret id=SENDY_LICENSE_KEY,env=SENDY_LICENSE_KEY \
-  -t "my-sendy:${SENDY_VERSION}" .
-```
-
-The `SENDY_VERSION` build argument must match the version your license is entitled to and the
-version actually downloaded during the build; the build fails if the downloaded version differs.
-The public latest release is informational guidance only — see
-[sendy.co](https://sendy.co/?ref=AQhuL) or the
-[version endpoint](https://gateway.sendy.co/version-checker). Make sure to keep your license key
-safe and never commit it to version control or share it publicly.
+See [CONTRIBUTING.md](CONTRIBUTING.md).

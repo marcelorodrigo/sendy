@@ -1,0 +1,46 @@
+# Sendy behind Caddy, which obtains and renews the certificate.
+# Replace the domain. Only Caddy publishes ports; the container is reachable from the proxy only.
+services:
+  sendy:
+    image: marcelorodrigo/sendy:latest
+    restart: unless-stopped
+    environment:
+      SENDY_URL: "https://newsletters.example.com"
+      MYSQL_HOST: "mysql"
+      MYSQL_USER: "sendy"
+      MYSQL_PASSWORD: "change-me"
+      MYSQL_DATABASE: "sendy"
+      # Traffic arrives from Caddy, not from Cloudflare.
+      TRUSTED_PROXY: "local"
+    volumes:
+      - sendy_uploads:/var/www/html/uploads
+    depends_on:
+      - mysql
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    command: caddy reverse-proxy --from newsletters.example.com --to sendy:8080
+    volumes:
+      - caddy_data:/data
+    depends_on:
+      - sendy
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: "change-me-too"
+      MYSQL_DATABASE: "sendy"
+      MYSQL_USER: "sendy"
+      MYSQL_PASSWORD: "change-me"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+volumes:
+  sendy_uploads:
+  mysql_data:
+  caddy_data:
