@@ -5,6 +5,24 @@
 Run [Sendy](https://sendy.co/?ref=AQhuL) as a Docker container: Apache + PHP-FPM on an
 unprivileged user, background jobs included, and configuration through environment variables.
 
+## Features
+
+- 🏭 **Production Ready**: Apache/PHP image based on ServerSideUp/PHP images
+- ⚡ **High Performance**: Fine-tuned for optimal performance with `opcache` optimized for production
+- 🔒 **Security**: Runs as non-root user
+- 💚 **Health Checks**: Native health check support
+- ⚙️ **Easy Configuration**: Simple and intuitive setup
+- ☁️ **CloudFlare Support**: Native CloudFlare support with real IP addresses from trusted proxies
+- 📊 **Unified Logging**: All logs directed to STDOUT & STDERR for centralized output
+- 🔧 **Intelligent Init System**: Apache + FPM + s6 overlay
+- ✅ **Validation**: Required configuration validation on start-up to prevent mistakes
+- 🌐 **Web Server Features**: `.htaccess` support with `mod_rewrite` enabled
+- 📦 **PHP Extensions**: All PHP extensions required by Sendy installed and enabled
+- 🚀 **Latest PHP**: PHP 8.5 with opcache enabled
+- 💾 **Volume Support**: Support for `/var/www/html/uploads` and `/var/www/html/locale` volumes
+- 🌍 **Translations**: Support for custom Sendy translations
+- 🏗️ **Multi-Architecture**: `amd64` and `arm64` native support
+
 ## Quick start
 
 You need a Sendy license and a MySQL-compatible database. Pick the path that matches your
