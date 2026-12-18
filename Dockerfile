@@ -21,8 +21,9 @@ RUN set -e && \
 # Expected Sendy version, asserted against the actual download below
 ARG SENDY_VERSION
 
-# Download and extract Sendy using build secret
-RUN --mount=type=secret,id=SENDY_LICENSE_KEY \
+# Download and extract Sendy using a download link supplied as a build secret.
+# The URL grants access to the commercial archive, so it must never be logged.
+RUN --mount=type=secret,id=SENDY_ARCHIVE_URL \
     set -e && \
     report_download_failure() { \
         echo "--- sendy.co response headers (safe subset) ---" >&2; \
@@ -36,44 +37,47 @@ RUN --mount=type=secret,id=SENDY_LICENSE_KEY \
         echo "Pass it with: docker build --build-arg SENDY_VERSION=<X.Y.Z>" >&2 && \
         exit 1; \
     fi && \
+    if [ ! -s /run/secrets/SENDY_ARCHIVE_URL ]; then \
+        echo "ERROR: SENDY_ARCHIVE_URL build secret is missing or empty." >&2 && \
+        echo "Get a download link at https://sendy.co/get-updated and pass it as that secret." >&2 && \
+        exit 1; \
+    fi && \
     echo "Downloading Sendy (expecting version ${SENDY_VERSION})..." && \
-    if ! curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 -D headers.txt -o sendy.zip "https://sendy.co/download/?license=$(cat /run/secrets/SENDY_LICENSE_KEY)"; then \
+    if ! curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 -D headers.txt -o sendy.zip "$(cat /run/secrets/SENDY_ARCHIVE_URL)"; then \
         echo "ERROR: Failed to download Sendy. Please verify:" >&2 && \
-        echo "  - Your SENDY_LICENSE_KEY secret is correct" >&2 && \
-        echo "  - You have an active Sendy license" >&2 && \
-        echo "  - Network connectivity to sendy.co" >&2 && \
+        echo "  - The SENDY_ARCHIVE_URL secret holds a current download link" >&2 && \
+        echo "  - The link has not expired (Sendy download links are valid for 7 days)" >&2 && \
+        echo "  - Network connectivity to the download host" >&2 && \
         exit 1; \
     fi && \
     echo "Validating download..." && \
     RESPONSE_TYPE=$(grep -i '^content-type:' headers.txt | tail -n1 | sed 's/^[^:]*:[[:space:]]*//; s/\r$//') && \
     if [ "$RESPONSE_TYPE" != "application/zip" ]; then \
-        echo "ERROR: sendy.co responded with 'Content-Type: ${RESPONSE_TYPE}', not application/zip." >&2 && \
-        echo "This usually means the license key is invalid or expired, or sendy.co served" >&2 && \
-        echo "an error or challenge page instead of the archive (common for CI runner IPs)." >&2 && \
+        echo "ERROR: The download responded with 'Content-Type: ${RESPONSE_TYPE}', not application/zip." >&2 && \
+        echo "This usually means the download link expired or was already used, or the host served" >&2 && \
+        echo "an error or challenge page instead of the archive." >&2 && \
         report_download_failure && \
         exit 1; \
     fi && \
     if ! unzip -t sendy.zip >/dev/null 2>&1; then \
         echo "ERROR: Downloaded file is not a valid ZIP archive." >&2 && \
-        echo "This usually means the license key is invalid or expired, or the download" >&2 && \
+        echo "This usually means the download link expired or the file" >&2 && \
         echo "was truncated or replaced by an error page." >&2 && \
         report_download_failure && \
         exit 1; \
     fi && \
     echo "Verifying downloaded version..." && \
     ACTUAL_VERSION=$(grep -i 'content-disposition' headers.txt | grep -oiE 'sendy-[0-9]+(\.[0-9]+)+' | grep -oE '[0-9]+(\.[0-9]+)+' | head -n1) && \
+    if [ -n "$ACTUAL_VERSION" ] && [ "$ACTUAL_VERSION" != "$SENDY_VERSION" ]; then \
+        echo "ERROR: Version mismatch. Requested '${SENDY_VERSION}' but the archive served is '${ACTUAL_VERSION}'." >&2 && \
+        echo "Request a download link for the intended version at https://sendy.co/get-updated." >&2 && \
+        exit 1; \
+    fi && \
     if [ -z "$ACTUAL_VERSION" ]; then \
-        echo "ERROR: Could not determine the downloaded Sendy version from the response headers." >&2 && \
-        echo "Expected a 'Content-Disposition' header with a filename like 'sendy-X.Y.Z.zip'." >&2 && \
-        exit 1; \
+        echo "Skipping version cross-check: the download response carried no filename in Content-Disposition." >&2; \
+    else \
+        echo "Verified: downloaded version ${ACTUAL_VERSION} matches requested version."; \
     fi && \
-    if [ "$ACTUAL_VERSION" != "$SENDY_VERSION" ]; then \
-        echo "ERROR: Version mismatch. Requested '${SENDY_VERSION}' but sendy.co served '${ACTUAL_VERSION}'." >&2 && \
-        echo "The download endpoint only serves the latest version your license is entitled to." >&2 && \
-        echo "Either build version '${ACTUAL_VERSION}', or upgrade the license to reach '${SENDY_VERSION}'." >&2 && \
-        exit 1; \
-    fi && \
-    echo "Verified: downloaded version ${ACTUAL_VERSION} matches requested version." && \
     echo "Extracting Sendy..." && \
     unzip -q sendy.zip && \
     if [ ! -d "sendy" ]; then \

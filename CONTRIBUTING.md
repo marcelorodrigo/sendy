@@ -7,7 +7,7 @@ fixes; the image itself is intentionally small.
 
 | Path | Purpose |
 |------|---------|
-| `Dockerfile` | Downloads Sendy (license key as a build secret), installs the base image, extensions and supercronic |
+| `Dockerfile` | Downloads Sendy (download link as a build secret), installs the base image, extensions and supercronic |
 | `includes/config.php` | Maps the container's environment onto Sendy's configuration |
 | `entrypoint.d/` | Startup validation before the web server |
 | `s6-rc.d/`, `user-bundles.d/` | s6 services, including supercronic |
@@ -18,24 +18,39 @@ fixes; the image itself is intentionally small.
 
 ## Building the image
 
-A Sendy license is required: the build downloads the release from sendy.co using the license key,
-and it refuses to continue if the downloaded version does not match the requested one.
+A Sendy license is required. Sendy no longer serves downloads from a license key: request a
+download link at <https://sendy.co/get-updated> with the email address you purchased Sendy with.
+Those links are valid for 7 days, so fetch a fresh one for each build.
 
 ```bash
 git clone https://github.com/marcelorodrigo/sendy.git
 cd sendy
 
-export SENDY_LICENSE_KEY=your_license_key_here
-export SENDY_VERSION=7.1.9   # must be the version your license currently downloads
+export SENDY_ARCHIVE_URL='the_download_link_from_the_email'
+export SENDY_VERSION=7.1.9   # the version the link downloads
 
 docker build \
   --build-arg SENDY_VERSION="${SENDY_VERSION}" \
-  --secret id=SENDY_LICENSE_KEY,env=SENDY_LICENSE_KEY \
+  --secret id=SENDY_ARCHIVE_URL,env=SENDY_ARCHIVE_URL \
   -t "my-sendy:${SENDY_VERSION}" .
 ```
 
-Current version: <https://gateway.sendy.co/version-checker>. Never commit a license key, and never
-pass it as a build argument — build arguments end up in image history, build secrets do not.
+The build refuses to continue if the archive's filename reports a version other than the requested
+one. Current version: <https://gateway.sendy.co/version-checker>. Never commit a download link, and
+never pass it as a build argument — build arguments end up in image history, build secrets do not.
+
+### Publishing a release from CI
+
+Only manual builds are possible while Sendy requires an emailed link. Update the repository secret
+with a fresh link, then dispatch the build:
+
+```bash
+gh secret set SENDY_ARCHIVE_URL --body 'the_download_link_from_the_email'
+gh workflow run check-sendy-release.yml
+```
+
+The link is kept in a secret rather than a dispatch input so it is never shown in the run page or
+logs; the workflow passes it to the build as a BuildKit secret. It expires after 7 days.
 
 Run it locally:
 

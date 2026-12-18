@@ -58,7 +58,7 @@ jobs:
             BUILD_REVISION=${{ github.sha }}
             BUILD_CREATED=${{ steps.meta.outputs.created }}
           secrets: |
-            SENDY_LICENSE_KEY=${{ secrets.SENDY_LICENSE_KEY }}
+            SENDY_ARCHIVE_URL=${{ secrets.SENDY_ARCHIVE_URL }}
           cache-from: type=gha,scope=sendy-amd64
           cache-to: type=gha,mode=max,scope=sendy-amd64
 
@@ -200,6 +200,6 @@ jobs:
             BUILD_REVISION=${{ github.sha }}
             BUILD_CREATED=${{ steps.meta.outputs.created }}
           secrets: |
-            SENDY_LICENSE_KEY=${{ secrets.SENDY_LICENSE_KEY }}
+            SENDY_ARCHIVE_URL=${{ secrets.SENDY_ARCHIVE_URL }}
           cache-from: type=gha,scope=sendy-arm64
           cache-to: type=gha,mode=max,scope=sendy-arm64

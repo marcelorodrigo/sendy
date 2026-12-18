@@ -1,8 +1,9 @@
 name: Check for Sendy releases
 
 on:
-  schedule:
-    - cron: '17 7 * * *'
+  # Scheduled builds are disabled: Sendy downloads now need a manual email request
+  # (https://sendy.co/get-updated), so a build must be started by hand with a fresh
+  # SENDY_ARCHIVE_URL secret. Re-enable the schedule once Sendy supports automation.
   workflow_dispatch:
 
 permissions:
@@ -80,10 +81,11 @@ jobs:
     name: Build new Sendy release
     needs: check
     if: needs.check.outputs.should_build == 'true'
+    # Requires the SENDY_ARCHIVE_URL repo secret to hold a fresh download link.
     uses: ./.github/workflows/build-and-push.yml
     with:
       version: ${{ needs.check.outputs.version }}
     secrets:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-      SENDY_LICENSE_KEY: ${{ secrets.SENDY_LICENSE_KEY }}
+      SENDY_ARCHIVE_URL: ${{ secrets.SENDY_ARCHIVE_URL }}

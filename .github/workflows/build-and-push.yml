@@ -19,7 +19,7 @@ on:
         required: true
       DOCKERHUB_TOKEN:
         required: true
-      SENDY_LICENSE_KEY:
+      SENDY_ARCHIVE_URL:
         required: true
 
 concurrency:
@@ -70,7 +70,7 @@ jobs:
           set -euo pipefail
           echo "Requested version:              ${REQUESTED_VERSION}"
           if [ "$REQUESTED_VERSION" != "$LATEST_VERSION" ]; then
-            echo "::error::Requested version '${REQUESTED_VERSION}' is not the current Sendy release '${LATEST_VERSION}'. The download endpoint only serves the latest version the license is entitled to, so building '${REQUESTED_VERSION}' would mislabel the image."
+            echo "::error::Requested version '${REQUESTED_VERSION}' is not the current Sendy release '${LATEST_VERSION}'. Only the latest release is published, so building '${REQUESTED_VERSION}' would mislabel the image."
             exit 1
           fi
           echo "Version check passed: ${REQUESTED_VERSION} is the current Sendy release."
@@ -91,7 +91,7 @@ jobs:
             BUILD_REVISION=${{ github.sha }}
             BUILD_CREATED=${{ steps.meta.outputs.created }}
           secrets: |
-            SENDY_LICENSE_KEY=${{ secrets.SENDY_LICENSE_KEY }}
+            SENDY_ARCHIVE_URL=${{ secrets.SENDY_ARCHIVE_URL }}
           cache-from: type=gha,scope=sendy-release-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=sendy-release-${{ matrix.arch }}
 
