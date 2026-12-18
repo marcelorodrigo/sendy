@@ -38,7 +38,7 @@ RUN set -e && \
     echo "Sendy archive unpacked."
 
 # Stage 2: Final image
-FROM serversideup/php:8.6-fpm-apache-v5.2.4
+FROM serversideup/php:8.6-fpm-apache-v5.2.9
 
 USER root
 
@@ -90,7 +90,7 @@ LABEL org.opencontainers.image.title="Sendy" \
       org.opencontainers.image.revision="${BUILD_REVISION}" \
       org.opencontainers.image.created="${BUILD_CREATED}" \
       org.opencontainers.image.licenses="MIT AND LicenseRef-Sendy-Commercial" \
-      org.opencontainers.image.base.name="docker.io/serversideup/php:8.6-fpm-apache-v5.2.4"
+      org.opencontainers.image.base.name="docker.io/serversideup/php:8.6-fpm-apache-v5.2.9"
 
 # Switch to www-data user for runtime
 USER www-data
