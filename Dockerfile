@@ -18,38 +18,24 @@ RUN set -e && \
     echo "${SUPERCRONIC_SHA256SUM}  $(basename "$SUPERCRONIC_URL")" | sha256sum -c - && \
     echo "Supercronic download verified."
 
-# Expected Sendy version, asserted against the staged archive by the caller
-ARG SENDY_VERSION
-
-# Unpack the Sendy archive staged as a build secret. The archive is downloaded
-# once and kept locally (see downloaded/sendy-VERSION.zip and scripts/release.sh)
-# because Sendy's emailed links are single-use.
-RUN --mount=type=secret,id=SENDY_ARCHIVE_FILE \
-    set -e && \
-    if [ -z "$SENDY_VERSION" ]; then \
-        echo "ERROR: SENDY_VERSION build argument is required but was not provided." >&2 && \
-        echo "Pass it with: docker build --build-arg SENDY_VERSION=<X.Y.Z>" >&2 && \
+# Sendy archive to unpack, relative to the build context
+# (for example downloaded/sendy-7.2.zip)
+ARG SENDY_ARCHIVE
+COPY ${SENDY_ARCHIVE} /tmp/sendy.zip
+RUN set -e && \
+    echo "Extracting Sendy from ${SENDY_ARCHIVE}..." && \
+    if ! unzip -t /tmp/sendy.zip >/dev/null 2>&1; then \
+        echo "ERROR: ${SENDY_ARCHIVE} is not a valid ZIP archive." >&2 && \
         exit 1; \
     fi && \
-    if [ ! -s /run/secrets/SENDY_ARCHIVE_FILE ]; then \
-        echo "ERROR: SENDY_ARCHIVE_FILE build secret is missing or empty." >&2 && \
-        echo "Save the Sendy zip as downloaded/sendy-${SENDY_VERSION}.zip and pass it as that secret." >&2 && \
-        exit 1; \
-    fi && \
-    cp /run/secrets/SENDY_ARCHIVE_FILE sendy.zip && \
-    echo "Extracting Sendy (version ${SENDY_VERSION})..." && \
-    if ! unzip -t sendy.zip >/dev/null 2>&1; then \
-        echo "ERROR: SENDY_ARCHIVE_FILE is not a valid ZIP archive." >&2 && \
-        exit 1; \
-    fi && \
-    unzip -q sendy.zip && \
+    unzip -q /tmp/sendy.zip && \
     if [ ! -d "sendy" ]; then \
         echo "ERROR: Sendy directory not found after extraction." >&2 && \
         echo "The ZIP archive may be corrupted or invalid." >&2 && \
         exit 1; \
     fi && \
-    rm sendy.zip && \
-    echo "Sendy archive unpacked (version ${SENDY_VERSION})."
+    rm /tmp/sendy.zip && \
+    echo "Sendy archive unpacked."
 
 # Stage 2: Final image
 FROM serversideup/php:8.5-fpm-apache-v5.2.2

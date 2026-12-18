@@ -7,7 +7,7 @@ fixes; the image itself is intentionally small.
 
 | Path | Purpose |
 |------|---------|
-| `Dockerfile` | Unpacks Sendy (archive as a build secret), installs the base image, extensions and supercronic |
+| `Dockerfile` | Unpacks Sendy from the zip passed in `SENDY_ARCHIVE`, installs the base image, extensions and supercronic |
 | `includes/config.php` | Maps the container's environment onto Sendy's configuration |
 | `entrypoint.d/` | Startup validation before the web server |
 | `s6-rc.d/`, `user-bundles.d/` | s6 services, including supercronic |
@@ -34,13 +34,13 @@ export SENDY_VERSION=7.2
 
 docker build \
   --build-arg SENDY_VERSION="${SENDY_VERSION}" \
-  --secret "id=SENDY_ARCHIVE_FILE,src=downloaded/sendy-${SENDY_VERSION}.zip" \
+  --build-arg "SENDY_ARCHIVE=downloaded/sendy-${SENDY_VERSION}.zip" \
   -t "my-sendy:${SENDY_VERSION}" .
 ```
 
-Current version: <https://gateway.sendy.co/version-checker>. Never commit a download link or
-`downloaded/`, and never pass the zip path as a build argument — build arguments end up in image
-history, build secrets do not.
+Current version: <https://gateway.sendy.co/version-checker>. Never commit `downloaded/`. The zip
+path must be relative to the repository because `COPY` reads it from the build context; the zip
+only lands in the discarded downloader stage, not in the final image.
 
 ### Publishing a release
 

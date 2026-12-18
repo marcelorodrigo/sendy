@@ -100,7 +100,7 @@ if [ "${SKIP_SMOKE}" = false ]; then
     --build-arg SENDY_VERSION="${VERSION}" \
     --build-arg BUILD_REVISION="${REVISION}" \
     --build-arg BUILD_CREATED="${CREATED}" \
-    --secret "id=SENDY_ARCHIVE_FILE,src=${ARCHIVE}" \
+    --build-arg "SENDY_ARCHIVE=${ARCHIVE}" \
     .
   bash scripts/smoke-test.sh sendy:smoke-test
 fi
@@ -119,6 +119,6 @@ docker buildx build \
   --build-arg SENDY_VERSION="${VERSION}" \
   --build-arg BUILD_REVISION="${REVISION}" \
   --build-arg BUILD_CREATED="${CREATED}" \
-  --secret "id=SENDY_ARCHIVE_FILE,src=${ARCHIVE}" \
+  --build-arg "SENDY_ARCHIVE=${ARCHIVE}" \
   .
 docker buildx imagetools inspect "${IMAGE}:${VERSION}"
