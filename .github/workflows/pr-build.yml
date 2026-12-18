@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-smoke-test:
+  prepare:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
@@ -37,6 +37,44 @@ jobs:
       - name: Resolve latest Sendy version
         id: resolve_version
         uses: ./.github/actions/resolve-sendy-version
+
+      - name: Download Sendy archive once
+        env:
+          SENDY_ARCHIVE_URL: ${{ secrets.SENDY_ARCHIVE_URL }}
+          SENDY_VERSION: ${{ steps.resolve_version.outputs.version }}
+        run: bash .github/scripts/download-sendy.sh sendy.zip
+
+      - name: Upload Sendy archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: sendy-archive-${{ github.run_id }}
+          path: sendy.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  build-and-smoke-test:
+    needs: prepare
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          show-progress: false
+          fetch-tags: false
+
+      - name: Resolve latest Sendy version
+        id: resolve_version
+        uses: ./.github/actions/resolve-sendy-version
+
+      - name: Download staged Sendy archive
+        uses: actions/download-artifact@v8
+        with:
+          name: sendy-archive-${{ github.run_id }}
+          path: /tmp/sendy-archive
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -57,8 +95,8 @@ jobs:
             SENDY_VERSION=${{ steps.resolve_version.outputs.version }}
             BUILD_REVISION=${{ github.sha }}
             BUILD_CREATED=${{ steps.meta.outputs.created }}
-          secrets: |
-            SENDY_ARCHIVE_URL=${{ secrets.SENDY_ARCHIVE_URL }}
+          secret-files: |
+            SENDY_ARCHIVE_FILE=/tmp/sendy-archive/sendy.zip
           cache-from: type=gha,scope=sendy-amd64
           cache-to: type=gha,mode=max,scope=sendy-amd64
 
@@ -165,6 +203,7 @@ jobs:
           echo "Boot smoke test passed."
 
   build-arm64:
+    needs: prepare
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04-arm
     permissions:
@@ -180,6 +219,12 @@ jobs:
       - name: Resolve latest Sendy version
         id: resolve_version
         uses: ./.github/actions/resolve-sendy-version
+
+      - name: Download staged Sendy archive
+        uses: actions/download-artifact@v8
+        with:
+          name: sendy-archive-${{ github.run_id }}
+          path: /tmp/sendy-archive
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -199,7 +244,7 @@ jobs:
             SENDY_VERSION=${{ steps.resolve_version.outputs.version }}
             BUILD_REVISION=${{ github.sha }}
             BUILD_CREATED=${{ steps.meta.outputs.created }}
-          secrets: |
-            SENDY_ARCHIVE_URL=${{ secrets.SENDY_ARCHIVE_URL }}
+          secret-files: |
+            SENDY_ARCHIVE_FILE=/tmp/sendy-archive/sendy.zip
           cache-from: type=gha,scope=sendy-arm64
           cache-to: type=gha,mode=max,scope=sendy-arm64

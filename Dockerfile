@@ -18,75 +18,38 @@ RUN set -e && \
     echo "${SUPERCRONIC_SHA256SUM}  $(basename "$SUPERCRONIC_URL")" | sha256sum -c - && \
     echo "Supercronic download verified."
 
-# Expected Sendy version, asserted against the actual download below
+# Expected Sendy version, asserted against the staged archive by the caller
 ARG SENDY_VERSION
 
-# Download and extract Sendy using a download link supplied as a build secret.
-# The URL grants access to the commercial archive, so it must never be logged.
-RUN --mount=type=secret,id=SENDY_ARCHIVE_URL \
+# Unpack the Sendy archive staged as a build secret. Sendy's emailed download
+# links are single-use, so the archive is fetched once (see
+# .github/scripts/download-sendy.sh) and shared between builds.
+RUN --mount=type=secret,id=SENDY_ARCHIVE_FILE \
     set -e && \
-    report_download_failure() { \
-        echo "--- sendy.co response headers (safe subset) ---" >&2; \
-        grep -iE '^(content-type|content-length|content-disposition):' headers.txt >&2 || true; \
-        echo "--- First 200 bytes of the downloaded body (non-printables shown as '.') ---" >&2; \
-        head -c 200 sendy.zip 2>/dev/null | tr -c '[:print:]\n' '.' >&2 || true; \
-        echo "" >&2; \
-    } && \
     if [ -z "$SENDY_VERSION" ]; then \
         echo "ERROR: SENDY_VERSION build argument is required but was not provided." >&2 && \
         echo "Pass it with: docker build --build-arg SENDY_VERSION=<X.Y.Z>" >&2 && \
         exit 1; \
     fi && \
-    if [ ! -s /run/secrets/SENDY_ARCHIVE_URL ]; then \
-        echo "ERROR: SENDY_ARCHIVE_URL build secret is missing or empty." >&2 && \
-        echo "Get a download link at https://sendy.co/get-updated and pass it as that secret." >&2 && \
+    if [ ! -s /run/secrets/SENDY_ARCHIVE_FILE ]; then \
+        echo "ERROR: SENDY_ARCHIVE_FILE build secret is missing or empty." >&2 && \
+        echo "Download the archive with .github/scripts/download-sendy.sh and pass it as that secret." >&2 && \
         exit 1; \
     fi && \
-    echo "Downloading Sendy (expecting version ${SENDY_VERSION})..." && \
-    if ! curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 -D headers.txt -o sendy.zip "$(cat /run/secrets/SENDY_ARCHIVE_URL)"; then \
-        echo "ERROR: Failed to download Sendy. Please verify:" >&2 && \
-        echo "  - The SENDY_ARCHIVE_URL secret holds a current download link" >&2 && \
-        echo "  - The link has not expired (Sendy download links are valid for 7 days)" >&2 && \
-        echo "  - Network connectivity to the download host" >&2 && \
-        exit 1; \
-    fi && \
-    echo "Validating download..." && \
-    RESPONSE_TYPE=$(grep -i '^content-type:' headers.txt | tail -n1 | sed 's/^[^:]*:[[:space:]]*//; s/\r$//') && \
-    if [ "$RESPONSE_TYPE" != "application/zip" ]; then \
-        echo "ERROR: The download responded with 'Content-Type: ${RESPONSE_TYPE}', not application/zip." >&2 && \
-        echo "This usually means the download link expired or was already used, or the host served" >&2 && \
-        echo "an error or challenge page instead of the archive." >&2 && \
-        report_download_failure && \
-        exit 1; \
-    fi && \
+    cp /run/secrets/SENDY_ARCHIVE_FILE sendy.zip && \
+    echo "Extracting Sendy (version ${SENDY_VERSION})..." && \
     if ! unzip -t sendy.zip >/dev/null 2>&1; then \
-        echo "ERROR: Downloaded file is not a valid ZIP archive." >&2 && \
-        echo "This usually means the download link expired or the file" >&2 && \
-        echo "was truncated or replaced by an error page." >&2 && \
-        report_download_failure && \
+        echo "ERROR: SENDY_ARCHIVE_FILE is not a valid ZIP archive." >&2 && \
         exit 1; \
     fi && \
-    echo "Verifying downloaded version..." && \
-    ACTUAL_VERSION=$(grep -i 'content-disposition' headers.txt | grep -oiE 'sendy-[0-9]+(\.[0-9]+)+' | grep -oE '[0-9]+(\.[0-9]+)+' | head -n1) && \
-    if [ -n "$ACTUAL_VERSION" ] && [ "$ACTUAL_VERSION" != "$SENDY_VERSION" ]; then \
-        echo "ERROR: Version mismatch. Requested '${SENDY_VERSION}' but the archive served is '${ACTUAL_VERSION}'." >&2 && \
-        echo "Request a download link for the intended version at https://sendy.co/get-updated." >&2 && \
-        exit 1; \
-    fi && \
-    if [ -z "$ACTUAL_VERSION" ]; then \
-        echo "Skipping version cross-check: the download response carried no filename in Content-Disposition." >&2; \
-    else \
-        echo "Verified: downloaded version ${ACTUAL_VERSION} matches requested version."; \
-    fi && \
-    echo "Extracting Sendy..." && \
     unzip -q sendy.zip && \
     if [ ! -d "sendy" ]; then \
         echo "ERROR: Sendy directory not found after extraction." >&2 && \
-        echo "The downloaded ZIP file may be corrupted or invalid." >&2 && \
+        echo "The ZIP archive may be corrupted or invalid." >&2 && \
         exit 1; \
     fi && \
-    rm sendy.zip headers.txt && \
-    echo "Sendy download complete (version ${ACTUAL_VERSION})."
+    rm sendy.zip && \
+    echo "Sendy archive unpacked (version ${SENDY_VERSION})."
 
 # Stage 2: Final image
 FROM serversideup/php:8.5-fpm-apache-v5.2.2

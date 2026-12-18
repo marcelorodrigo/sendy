@@ -20,7 +20,7 @@ fixes; the image itself is intentionally small.
 
 A Sendy license is required. Sendy no longer serves downloads from a license key: request a
 download link at <https://sendy.co/get-updated> with the email address you purchased Sendy with.
-Those links are valid for 7 days, so fetch a fresh one for each build.
+Those links are single-use and expire after 7 days, so download the archive once per build.
 
 ```bash
 git clone https://github.com/marcelorodrigo/sendy.git
@@ -29,15 +29,18 @@ cd sendy
 export SENDY_ARCHIVE_URL='the_download_link_from_the_email'
 export SENDY_VERSION=7.1.9   # the version the link downloads
 
+bash .github/scripts/download-sendy.sh sendy.zip
+
 docker build \
   --build-arg SENDY_VERSION="${SENDY_VERSION}" \
-  --secret id=SENDY_ARCHIVE_URL,env=SENDY_ARCHIVE_URL \
+  --secret id=SENDY_ARCHIVE_FILE,src=sendy.zip \
   -t "my-sendy:${SENDY_VERSION}" .
 ```
 
-The build refuses to continue if the archive's filename reports a version other than the requested
-one. Current version: <https://gateway.sendy.co/version-checker>. Never commit a download link, and
-never pass it as a build argument — build arguments end up in image history, build secrets do not.
+The download script refuses to continue if the archive's filename reports a version other than the
+requested one. Current version: <https://gateway.sendy.co/version-checker>. Never commit a download
+link or `sendy.zip`, and never pass the link as a build argument — build arguments end up in image
+history, build secrets do not.
 
 ### Publishing a release from CI
 
@@ -56,9 +59,11 @@ gh workflow run build-and-push.yml -f version=7.1.9 -f update_latest=false
 ```
 
 The link is kept in a secret rather than a dispatch input so it is never shown in the run page or
-logs; the workflow passes it to the build as a BuildKit secret. It expires after 7 days, so the
-download link must be for the version being built — the build warns when that version is not the
-current release, and the archive's filename fails the build on a mismatch.
+logs. Because the link is single-use, the workflow downloads the archive once in a `prepare` job
+and both architectures build from that staged copy. It expires after 7 days and is consumed by a
+single download (a repeat request returns HTTP 410), so the link must be for the version being
+built — the build warns when that version is not the current release, and the archive's filename
+fails the build on a mismatch.
 
 Run it locally:
 
