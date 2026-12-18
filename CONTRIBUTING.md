@@ -14,64 +14,62 @@ fixes; the image itself is intentionally small.
 | `sendy.crontab` | Background job schedule |
 | `examples/` | Compose files used by the documentation |
 | `docs/` | User documentation |
-| `scripts/release.sh` | Builds, smoke-tests and publishes a release from a local archive |
-| `scripts/download-sendy.sh` | Downloads and validates the Sendy archive from a download link |
+| `scripts/release.sh` | Builds, smoke-tests and publishes a release from a downloaded zip |
 | `scripts/smoke-test.sh` | Boots an image and checks health, config validation and services |
 | `.github/scripts/check-docs.sh` | Documentation checks run in CI |
 
 ## Building the image
 
 A Sendy license is required. Sendy no longer serves downloads from a license key: request a
-download link at <https://sendy.co/get-updated> with the email address you purchased Sendy with.
-Those links are single-use and expire after 7 days, so download the archive once per build.
+download from <https://sendy.co/get-updated> with the email address you purchased Sendy with, then
+save the zip from the email as `downloaded/sendy-VERSION.zip` (for example
+`downloaded/sendy-7.2.zip`). The version in the filename is the version that gets built and tagged.
 
 ```bash
 git clone https://github.com/marcelorodrigo/sendy.git
 cd sendy
+mkdir -p downloaded   # save the emailed zip here as downloaded/sendy-7.2.zip
 
-export SENDY_ARCHIVE_URL='the_download_link_from_the_email'
-export SENDY_VERSION=7.2.0   # the version the link downloads
-mkdir -p archives
-
-bash scripts/download-sendy.sh "archives/sendy-${SENDY_VERSION}.zip"
+export SENDY_VERSION=7.2
 
 docker build \
   --build-arg SENDY_VERSION="${SENDY_VERSION}" \
-  --secret "id=SENDY_ARCHIVE_FILE,src=archives/sendy-${SENDY_VERSION}.zip" \
+  --secret "id=SENDY_ARCHIVE_FILE,src=downloaded/sendy-${SENDY_VERSION}.zip" \
   -t "my-sendy:${SENDY_VERSION}" .
 ```
 
-The download script refuses to continue if the archive's filename reports a version other than the
-requested one. Current version: <https://gateway.sendy.co/version-checker>. Never commit a download
-link or `archives/`, and never pass the link as a build argument — build arguments end up in image
+Current version: <https://gateway.sendy.co/version-checker>. Never commit a download link or
+`downloaded/`, and never pass the zip path as a build argument — build arguments end up in image
 history, build secrets do not.
 
 ### Publishing a release
 
 Releases are built from your machine. Sendy's emailed links are single-use (a repeat request
-returns HTTP 410) and expire after 7 days, so there is no unattended CI download. Keep the archive
-in `archives/` (gitignored) so the same version can be rebuilt later without another link.
+returns HTTP 410) and expire after 7 days, so there is no unattended CI download. Keep the zips in
+`downloaded/` (gitignored) so the same version can be rebuilt later without another link.
 
 ```bash
-# first time: request a fresh link from https://sendy.co/get-updated
-export SENDY_ARCHIVE_URL='the_download_link_from_the_email'
+# save the emailed zip as downloaded/sendy-7.2.zip
 
 # build, smoke-test and push; latest moves only if the version is the current release
-scripts/release.sh 7.2.0
+scripts/release.sh 7.2
+
+# with one zip in downloaded/, the version is inferred
+scripts/release.sh
 
 # rebuild an existing tag without moving latest
 scripts/release.sh 7.1.9 --no-latest
 
 # force latest to move, or skip the local smoke test
-scripts/release.sh 7.2.0 --latest
-scripts/release.sh 7.2.0 --skip-smoke
+scripts/release.sh 7.2 --latest
+scripts/release.sh 7.2 --skip-smoke
 ```
 
 `release.sh` needs Docker with buildx and a `docker login` that can push to Docker Hub. It builds
 `linux/amd64` and `linux/arm64` in one buildx call; on Apple Silicon arm64 is native and amd64 is
 emulated (enable Rosetta in Docker Desktop for speed), on Intel the reverse. The script creates a
 `docker-container` builder named `sendy-builder` if one does not exist. Its cache grows over time:
-prune it with `docker buildx prune -f --builder sendy-builder`, and delete `archives/` when you no
+prune it with `docker buildx prune -f --builder sendy-builder`, and delete `downloaded/` when you no
 longer need to rebuild old releases.
 
 Run it locally:

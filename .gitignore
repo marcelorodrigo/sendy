@@ -10,6 +10,6 @@ Desktop.ini
 *.swp
 *.swo
 *.iml
-# Local release archives and build downloads
-archives/
+# Local Sendy download (sendy-VERSION.zip)
+downloaded/
 sendy.zip

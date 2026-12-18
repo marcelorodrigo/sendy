@@ -1,26 +1,19 @@
 #!/usr/bin/env bash
-# Builds and publishes a Sendy release from a locally held archive.
+# Builds and publishes a Sendy release from a locally downloaded archive.
 #
-# Usage: scripts/release.sh VERSION [--latest|--no-latest] [--skip-smoke]
+# Usage: scripts/release.sh [VERSION] [--latest|--no-latest] [--skip-smoke]
 #
-# The archive is read from archives/sendy-VERSION.zip. If it is missing, it is
-# downloaded once from SENDY_ARCHIVE_URL (a single-use link from
-# https://sendy.co/get-updated) and kept there, so the release can be rebuilt
-# later without another link.
+# Save the zip from the https://sendy.co/get-updated email as
+# downloaded/sendy-VERSION.zip, for example downloaded/sendy-7.2.zip.
+# VERSION can be omitted when downloaded/ holds exactly one archive.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 IMAGE="marcelorodrigo/sendy"
 BUILDER="sendy-builder"
+DOWNLOAD_DIR="downloaded"
 
-VERSION="${1:-}"
-if [[ ! "${VERSION}" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
-  echo "Usage: scripts/release.sh VERSION [--latest|--no-latest] [--skip-smoke]" >&2
-  echo "VERSION must be a Sendy version like 7.2.0 or 7.2." >&2
-  exit 2
-fi
-shift
-
+VERSION=""
 LATEST=""
 SKIP_SMOKE=false
 for arg in "$@"; do
@@ -28,20 +21,49 @@ for arg in "$@"; do
     --latest) LATEST=true ;;
     --no-latest) LATEST=false ;;
     --skip-smoke) SKIP_SMOKE=true ;;
-    *) echo "Unknown option: ${arg}" >&2; exit 2 ;;
+    -*) echo "Unknown option: ${arg}" >&2; exit 2 ;;
+    *)
+      if [ -n "${VERSION}" ]; then
+        echo "Only one VERSION can be given." >&2
+        exit 2
+      fi
+      VERSION="${arg}"
+      ;;
   esac
 done
 
-ARCHIVE="archives/sendy-${VERSION}.zip"
-if [ ! -s "${ARCHIVE}" ]; then
-  : "${SENDY_ARCHIVE_URL:?Set SENDY_ARCHIVE_URL to a download link from https://sendy.co/get-updated}"
-  mkdir -p archives
-  if ! SENDY_VERSION="${VERSION}" SENDY_ARCHIVE_URL="${SENDY_ARCHIVE_URL}" \
-      bash scripts/download-sendy.sh "${ARCHIVE}"; then
-    exit 1
+if [ -z "${VERSION}" ]; then
+  shopt -s nullglob
+  zips=("${DOWNLOAD_DIR}"/sendy-*.zip)
+  if [ "${#zips[@]}" -ne 1 ]; then
+    echo "Usage: scripts/release.sh [VERSION] [--latest|--no-latest] [--skip-smoke]" >&2
+    echo "Save the zip from https://sendy.co/get-updated as ${DOWNLOAD_DIR}/sendy-VERSION.zip (e.g. ${DOWNLOAD_DIR}/sendy-7.2.zip)." >&2
+    if [ "${#zips[@]}" -gt 1 ]; then
+      echo "Found multiple archives; pass VERSION to pick one:" >&2
+      printf '  %s\n' "${zips[@]}" >&2
+    fi
+    exit 2
   fi
-else
-  echo "Using saved archive ${ARCHIVE}."
+  VERSION=$(basename "${zips[0]}" .zip)
+  VERSION="${VERSION#sendy-}"
+fi
+
+if [[ ! "${VERSION}" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+  echo "VERSION must be a Sendy version like 7.2 or 7.2.0, got '${VERSION}'." >&2
+  exit 2
+fi
+
+ARCHIVE="${DOWNLOAD_DIR}/sendy-${VERSION}.zip"
+if [ ! -s "${ARCHIVE}" ]; then
+  echo "ERROR: ${ARCHIVE} not found." >&2
+  echo "Save the download from https://sendy.co/get-updated as ${ARCHIVE}." >&2
+  ls "${DOWNLOAD_DIR}" >&2 2>/dev/null || true
+  exit 1
+fi
+
+if ! unzip -t "${ARCHIVE}" >/dev/null 2>&1; then
+  echo "ERROR: ${ARCHIVE} is not a valid ZIP archive." >&2
+  exit 1
 fi
 
 CURRENT_VERSION=$(curl -fsSL --connect-timeout 10 --max-time 30 --retry 3 --retry-delay 5 \
