@@ -11,7 +11,12 @@ set -euo pipefail
 
 OUT="${1:-sendy.zip}"
 HEADERS="$(mktemp)"
-trap 'rm -f "$HEADERS"' EXIT
+KEEP_OUT=false
+cleanup() {
+  rm -f "$HEADERS"
+  [ "$KEEP_OUT" = true ] || rm -f "$OUT"
+}
+trap cleanup EXIT
 
 report_failure() {
   echo "--- response headers (safe subset) ---" >&2
@@ -70,4 +75,5 @@ else
   echo "Verified: downloaded version ${ACTUAL_VERSION} matches requested version."
 fi
 
+KEEP_OUT=true
 echo "Sendy archive saved to ${OUT}."

@@ -38,7 +38,6 @@ if [ ! -s "${ARCHIVE}" ]; then
   mkdir -p archives
   if ! SENDY_VERSION="${VERSION}" SENDY_ARCHIVE_URL="${SENDY_ARCHIVE_URL}" \
       bash scripts/download-sendy.sh "${ARCHIVE}"; then
-    rm -f "${ARCHIVE}"
     exit 1
   fi
 else
@@ -69,6 +68,7 @@ if [ "${SKIP_SMOKE}" = false ]; then
     arm64|aarch64) HOST_PLATFORM=linux/arm64 ;;
     *) echo "ERROR: Unsupported host architecture $(uname -m)." >&2; exit 1 ;;
   esac
+  trap 'docker image rm -f sendy:smoke-test >/dev/null 2>&1 || true' EXIT
   echo "Building ${HOST_PLATFORM} for the smoke test..."
   docker buildx build \
     --builder "${BUILDER}" \
@@ -81,7 +81,6 @@ if [ "${SKIP_SMOKE}" = false ]; then
     --secret "id=SENDY_ARCHIVE_FILE,src=${ARCHIVE}" \
     .
   bash scripts/smoke-test.sh sendy:smoke-test
-  docker image rm sendy:smoke-test >/dev/null
 fi
 
 TAGS=(--tag "${IMAGE}:${VERSION}")

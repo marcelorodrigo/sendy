@@ -70,7 +70,9 @@ scripts/release.sh 7.2.0 --skip-smoke
 `release.sh` needs Docker with buildx and a `docker login` that can push to Docker Hub. It builds
 `linux/amd64` and `linux/arm64` in one buildx call; on Apple Silicon arm64 is native and amd64 is
 emulated (enable Rosetta in Docker Desktop for speed), on Intel the reverse. The script creates a
-`docker-container` builder named `sendy-builder` if one does not exist.
+`docker-container` builder named `sendy-builder` if one does not exist. Its cache grows over time:
+prune it with `docker buildx prune -f --builder sendy-builder`, and delete `archives/` when you no
+longer need to rebuild old releases.
 
 Run it locally:
 
