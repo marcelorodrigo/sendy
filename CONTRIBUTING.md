@@ -49,21 +49,16 @@ returns HTTP 410) and expire after 7 days, so there is no unattended CI download
 `downloaded/` (gitignored) so the same version can be rebuilt later without another link.
 
 ```bash
-# save the emailed zip as downloaded/sendy-7.2.zip
-
-# build, smoke-test and push; latest moves only if the version is the current release
-scripts/release.sh 7.2
-
-# with one zip in downloaded/, the version is inferred
+# save the emailed zip as downloaded/sendy-7.2.zip, then run:
 scripts/release.sh
-
-# rebuild an existing tag without moving latest
-scripts/release.sh 7.1.9 --no-latest
-
-# force latest to move, or skip the local smoke test
-scripts/release.sh 7.2 --latest
-scripts/release.sh 7.2 --skip-smoke
 ```
+
+The script asks for everything: it lists `downloaded/sendy-*.zip` if there are several, checks zip
+integrity, lets you confirm the version, asks whether `latest` should move, builds the host
+platform and runs the smoke test, then asks whether to push. If you push it builds
+`linux/amd64` + `linux/arm64` and pushes in one buildx call; otherwise it builds both into the
+buildx cache without pushing. `latest` moves by default only when the version is the current
+Sendy release.
 
 `release.sh` needs Docker with buildx and a `docker login` that can push to Docker Hub. It builds
 `linux/amd64` and `linux/arm64` in one buildx call; on Apple Silicon arm64 is native and amd64 is

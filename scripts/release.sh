@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 # Builds and publishes a Sendy release from a locally downloaded archive.
 #
-# Usage: scripts/release.sh [VERSION] [--latest|--no-latest] [--skip-smoke]
-#
 # Save the zip from the https://sendy.co/get-updated email as
-# downloaded/sendy-VERSION.zip, for example downloaded/sendy-7.2.zip.
-# VERSION can be omitted when downloaded/ holds exactly one archive.
+# downloaded/sendy-VERSION.zip, for example downloaded/sendy-7.2.zip,
+# then run this script. It asks for everything it needs on the terminal.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -13,96 +11,129 @@ IMAGE="marcelorodrigo/sendy"
 BUILDER="sendy-builder"
 DOWNLOAD_DIR="downloaded"
 
-VERSION=""
-LATEST=""
-SKIP_SMOKE=false
-for arg in "$@"; do
-  case "${arg}" in
-    --latest) LATEST=true ;;
-    --no-latest) LATEST=false ;;
-    --skip-smoke) SKIP_SMOKE=true ;;
-    -*) echo "Unknown option: ${arg}" >&2; exit 2 ;;
-    *)
-      if [ -n "${VERSION}" ]; then
-        echo "Only one VERSION can be given." >&2
-        exit 2
-      fi
-      VERSION="${arg}"
-      ;;
-  esac
-done
+cleanup() { docker image rm -f sendy:smoke-test >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+trap 'echo "ERROR: script failed at line ${LINENO}." >&2' ERR
 
-if [ -z "${VERSION}" ]; then
-  shopt -s nullglob
-  zips=("${DOWNLOAD_DIR}"/sendy-*.zip)
-  if [ "${#zips[@]}" -ne 1 ]; then
-    echo "Usage: scripts/release.sh [VERSION] [--latest|--no-latest] [--skip-smoke]" >&2
-    echo "Save the zip from https://sendy.co/get-updated as ${DOWNLOAD_DIR}/sendy-VERSION.zip (e.g. ${DOWNLOAD_DIR}/sendy-7.2.zip)." >&2
-    if [ "${#zips[@]}" -gt 1 ]; then
-      echo "Found multiple archives; pass VERSION to pick one:" >&2
-      printf '  %s\n' "${zips[@]}" >&2
+step() { echo; echo "==> $*"; }
+fail() { echo "ERROR: $*" >&2; exit 1; }
+
+ask_yes_no() {
+  local prompt="$1" default="$2" answer hint
+  if [ "${default}" = y ]; then hint="Y/n"; else hint="y/N"; fi
+  while true; do
+    read -r -p "${prompt} [${hint}] " answer || exit 1
+    answer="${answer:-${default}}"
+    case "${answer}" in
+      y|Y|yes|YES) return 0 ;;
+      n|N|no|NO) return 1 ;;
+      *) echo "Please answer y or n." ;;
+    esac
+  done
+}
+
+step "Looking for a downloaded Sendy archive"
+
+shopt -s nullglob
+zips=("${DOWNLOAD_DIR}"/sendy-*.zip)
+[ "${#zips[@]}" -gt 0 ] || fail "No downloaded/sendy-*.zip found. Save the zip from https://sendy.co/get-updated as downloaded/sendy-VERSION.zip."
+
+if [ "${#zips[@]}" -eq 1 ]; then
+  ARCHIVE="${zips[0]}"
+  echo "Found ${ARCHIVE}."
+else
+  echo "Multiple archives found in ${DOWNLOAD_DIR}/:"
+  for i in "${!zips[@]}"; do
+    echo "  $((i + 1)). $(basename "${zips[$i]}")"
+  done
+  while true; do
+    read -r -p "Select an archive [1-${#zips[@]}]: " choice || exit 1
+    if [[ "${choice}" =~ ^[0-9]+$ ]] && [ "${choice}" -ge 1 ] && [ "${choice}" -le "${#zips[@]}" ]; then
+      ARCHIVE="${zips[$((choice - 1))]}"
+      break
     fi
-    exit 2
+    echo "Enter a number between 1 and ${#zips[@]}."
+  done
+fi
+
+VERSION=$(basename "${ARCHIVE}" .zip)
+VERSION="${VERSION#sendy-}"
+[[ "${VERSION}" =~ ^[0-9]+(\.[0-9]+)+$ ]] || fail "Archive name must be sendy-VERSION.zip with a version like 7.2 or 7.2.0; got '${VERSION}'."
+
+step "Checking archive integrity"
+echo "Validating ${ARCHIVE}..."
+unzip -t "${ARCHIVE}" >/dev/null 2>&1 || fail "${ARCHIVE} is not a valid ZIP archive. Download the file again from https://sendy.co/get-updated."
+echo "Archive is a valid zip."
+
+step "Confirm the version to build"
+while true; do
+  read -r -p "Version to build [${VERSION}]: " input || exit 1
+  if [ -n "${input}" ]; then
+    if [[ ! "${input}" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+      echo "VERSION must look like 7.2 or 7.2.0."
+      continue
+    fi
+    candidate="${DOWNLOAD_DIR}/sendy-${input}.zip"
+    if [ ! -s "${candidate}" ]; then
+      echo "${candidate} not found."
+      continue
+    fi
+    unzip -t "${candidate}" >/dev/null 2>&1 || fail "${candidate} is not a valid ZIP archive."
+    VERSION="${input}"
+    ARCHIVE="${candidate}"
   fi
-  VERSION=$(basename "${zips[0]}" .zip)
-  VERSION="${VERSION#sendy-}"
-fi
-
-if [[ ! "${VERSION}" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
-  echo "VERSION must be a Sendy version like 7.2 or 7.2.0, got '${VERSION}'." >&2
-  exit 2
-fi
-
-ARCHIVE="${DOWNLOAD_DIR}/sendy-${VERSION}.zip"
-if [ ! -s "${ARCHIVE}" ]; then
-  echo "ERROR: ${ARCHIVE} not found." >&2
-  echo "Save the download from https://sendy.co/get-updated as ${ARCHIVE}." >&2
-  ls "${DOWNLOAD_DIR}" >&2 2>/dev/null || true
-  exit 1
-fi
-
-if ! unzip -t "${ARCHIVE}" >/dev/null 2>&1; then
-  echo "ERROR: ${ARCHIVE} is not a valid ZIP archive." >&2
-  exit 1
-fi
+  break
+done
+echo "Building Sendy version ${VERSION} from ${ARCHIVE}."
 
 CURRENT_VERSION=$(curl -fsSL --connect-timeout 10 --max-time 30 --retry 3 --retry-delay 5 \
   https://gateway.sendy.co/version-checker || true)
-if [ -z "${LATEST}" ]; then
-  if [ "${VERSION}" = "${CURRENT_VERSION}" ]; then
-    LATEST=true
-  else
-    LATEST=false
-    echo "Note: ${VERSION} is not the current Sendy release (${CURRENT_VERSION:-unknown}); leaving latest untouched (pass --latest to override)."
-  fi
+
+if [ "${VERSION}" = "${CURRENT_VERSION}" ]; then
+  LATEST_DEFAULT=y
+else
+  LATEST_DEFAULT=n
+  echo "Note: ${VERSION} is not the current Sendy release (${CURRENT_VERSION:-unknown})."
+fi
+if ask_yes_no "Also move the latest tag to ${VERSION}?" "${LATEST_DEFAULT}"; then
+  LATEST=true
+else
+  LATEST=false
+fi
+
+if ! docker buildx version >/dev/null 2>&1; then
+  fail "docker buildx is not available. Install Docker Desktop with buildx enabled."
+fi
+if ! docker buildx inspect "${BUILDER}" >/dev/null 2>&1; then
+  echo "Creating buildx builder '${BUILDER}'..."
+  docker buildx create --name "${BUILDER}" --driver docker-container >/dev/null
 fi
 
 REVISION=$(git rev-parse HEAD)
 CREATED=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
-if ! docker buildx inspect "${BUILDER}" >/dev/null 2>&1; then
-  docker buildx create --name "${BUILDER}" --driver docker-container >/dev/null
-fi
+step "Building the host platform image and running the smoke test"
+case "$(uname -m)" in
+  x86_64|amd64) HOST_PLATFORM=linux/amd64 ;;
+  arm64|aarch64) HOST_PLATFORM=linux/arm64 ;;
+  *) fail "Unsupported host architecture $(uname -m)." ;;
+esac
+docker buildx build \
+  --builder "${BUILDER}" \
+  --platform "${HOST_PLATFORM}" \
+  --load \
+  --tag sendy:smoke-test \
+  --build-arg SENDY_VERSION="${VERSION}" \
+  --build-arg SENDY_ARCHIVE="${ARCHIVE}" \
+  --build-arg BUILD_REVISION="${REVISION}" \
+  --build-arg BUILD_CREATED="${CREATED}" \
+  .
+bash scripts/smoke-test.sh sendy:smoke-test
 
-if [ "${SKIP_SMOKE}" = false ]; then
-  case "$(uname -m)" in
-    x86_64|amd64) HOST_PLATFORM=linux/amd64 ;;
-    arm64|aarch64) HOST_PLATFORM=linux/arm64 ;;
-    *) echo "ERROR: Unsupported host architecture $(uname -m)." >&2; exit 1 ;;
-  esac
-  trap 'docker image rm -f sendy:smoke-test >/dev/null 2>&1 || true' EXIT
-  echo "Building ${HOST_PLATFORM} for the smoke test..."
-  docker buildx build \
-    --builder "${BUILDER}" \
-    --platform "${HOST_PLATFORM}" \
-    --load \
-    --tag sendy:smoke-test \
-    --build-arg SENDY_VERSION="${VERSION}" \
-    --build-arg BUILD_REVISION="${REVISION}" \
-    --build-arg BUILD_CREATED="${CREATED}" \
-    --build-arg "SENDY_ARCHIVE=${ARCHIVE}" \
-    .
-  bash scripts/smoke-test.sh sendy:smoke-test
+if ask_yes_no "Push ${IMAGE}:${VERSION} to Docker Hub?" n; then
+  PUSH=true
+else
+  PUSH=false
 fi
 
 TAGS=(--tag "${IMAGE}:${VERSION}")
@@ -110,15 +141,32 @@ if [ "${LATEST}" = true ]; then
   TAGS+=(--tag "${IMAGE}:latest")
 fi
 
-echo "Publishing ${IMAGE}:${VERSION}$([ "${LATEST}" = true ] && echo " and ${IMAGE}:latest") for linux/amd64 + linux/arm64..."
-docker buildx build \
-  --builder "${BUILDER}" \
-  --platform linux/amd64,linux/arm64 \
-  --push \
-  "${TAGS[@]}" \
-  --build-arg SENDY_VERSION="${VERSION}" \
-  --build-arg BUILD_REVISION="${REVISION}" \
-  --build-arg BUILD_CREATED="${CREATED}" \
-  --build-arg "SENDY_ARCHIVE=${ARCHIVE}" \
-  .
-docker buildx imagetools inspect "${IMAGE}:${VERSION}"
+if [ "${PUSH}" = true ]; then
+  step "Building linux/amd64 + linux/arm64 and pushing to Docker Hub"
+  echo "Tags: ${IMAGE}:${VERSION}$([ "${LATEST}" = true ] && echo " and ${IMAGE}:latest")"
+  docker buildx build \
+    --builder "${BUILDER}" \
+    --platform linux/amd64,linux/arm64 \
+    --push \
+    "${TAGS[@]}" \
+    --build-arg SENDY_VERSION="${VERSION}" \
+    --build-arg SENDY_ARCHIVE="${ARCHIVE}" \
+    --build-arg BUILD_REVISION="${REVISION}" \
+    --build-arg BUILD_CREATED="${CREATED}" \
+    .
+  step "Release published"
+  docker buildx imagetools inspect "${IMAGE}:${VERSION}"
+else
+  step "Building linux/amd64 + linux/arm64 without pushing"
+  docker buildx build \
+    --builder "${BUILDER}" \
+    --platform linux/amd64,linux/arm64 \
+    --output type=cacheonly \
+    "${TAGS[@]}" \
+    --build-arg SENDY_VERSION="${VERSION}" \
+    --build-arg SENDY_ARCHIVE="${ARCHIVE}" \
+    --build-arg BUILD_REVISION="${REVISION}" \
+    --build-arg BUILD_CREATED="${CREATED}" \
+    .
+  echo "Both architectures built (kept in the buildx cache); nothing was pushed."
+fi
