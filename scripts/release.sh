@@ -74,21 +74,25 @@ echo "Archive is a valid Sendy zip."
 step "Confirm the version to build"
 while true; do
   read -r -p "Version to build [${VERSION}]: " input || exit 1
-  if [ -n "${input}" ]; then
-    if [[ ! "${input}" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
-      echo "VERSION must look like 7.2 or 7.2.0."
-      continue
-    fi
-    candidate="${DOWNLOAD_DIR}/sendy-${input}.zip"
-    if [ ! -s "${candidate}" ]; then
-      echo "${candidate} not found."
-      continue
-    fi
-    validate_zip "${candidate}"
-    VERSION="${input}"
-    ARCHIVE="${candidate}"
+  input="${input:-${VERSION}}"
+  if [[ ! "${input}" =~ ^[0-9]+(\.[0-9]+)+$ ]]; then
+    echo "VERSION must look like 7.2 or 7.2.0."
+    continue
   fi
-  break
+  candidate="${DOWNLOAD_DIR}/sendy-${input}.zip"
+  if [ "${input}" = "${VERSION}" ] || [ -s "${candidate}" ]; then
+    if [ "${input}" != "${VERSION}" ]; then
+      validate_zip "${candidate}"
+      ARCHIVE="${candidate}"
+      VERSION="${input}"
+    fi
+    break
+  fi
+  echo "The archive is named $(basename "${ARCHIVE}") (version ${VERSION}), not ${input}."
+  if ask_yes_no "Build version ${input} from ${ARCHIVE} anyway?" n; then
+    VERSION="${input}"
+    break
+  fi
 done
 echo "Building Sendy version ${VERSION} from ${ARCHIVE}."
 
