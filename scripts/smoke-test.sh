@@ -53,7 +53,7 @@ fi
 echo "Container is ready (signal: ${READY})."
 
 echo "Checking environment validation ran successfully..."
-if ! docker logs "${CONTAINER_ID}" 2>&1 | grep -q "All required environment variables for Sendy are set"; then
+if ! docker logs "${CONTAINER_ID}" 2>&1 | grep -F "All required environment variables for Sendy are set" >/dev/null; then
   echo "ERROR: Expected environment validation success message not found in container logs." >&2
   exit 1
 fi
