@@ -21,7 +21,7 @@ fail() { echo "ERROR: $*" >&2; exit 1; }
 validate_zip() {
   local file="$1"
   unzip -t "${file}" >/dev/null 2>&1 || fail "${file} is not a valid ZIP archive. Download the file again from https://sendy.co/get-updated."
-  unzip -Z1 "${file}" | grep -q '^sendy/' || fail "${file} does not contain a sendy/ directory. Is it the Sendy archive?"
+  unzip -Z1 "${file}" | awk '/^sendy\// { found = 1 } END { exit !found }' || fail "${file} does not contain a sendy/ directory. Is it the Sendy archive?"
 }
 
 ask_yes_no() {
