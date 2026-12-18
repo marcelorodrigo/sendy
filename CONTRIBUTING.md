@@ -53,9 +53,9 @@ returns HTTP 410) and expire after 7 days, so there is no unattended CI download
 scripts/release.sh
 ```
 
-The script asks for everything: it lists `downloaded/sendy-*.zip` if there are several, checks zip
-integrity, lets you confirm the version, asks whether `latest` should move, builds the host
-platform and runs the smoke test, then asks whether to push. If you push it builds
+The script asks for everything: it lists `downloaded/sendy-*.zip` if there are several, checks the
+zip is intact and contains a `sendy/` directory, lets you confirm the version, asks whether
+`latest` should move, builds the host platform and runs the smoke test, then asks whether to push. If you push it builds
 `linux/amd64` + `linux/arm64` and pushes in one buildx call; otherwise it builds both into the
 buildx cache without pushing. `latest` moves by default only when the version is the current
 Sendy release.

@@ -18,6 +18,12 @@ trap 'echo "ERROR: script failed at line ${LINENO}." >&2' ERR
 step() { echo; echo "==> $*"; }
 fail() { echo "ERROR: $*" >&2; exit 1; }
 
+validate_zip() {
+  local file="$1"
+  unzip -t "${file}" >/dev/null 2>&1 || fail "${file} is not a valid ZIP archive. Download the file again from https://sendy.co/get-updated."
+  unzip -Z1 "${file}" | grep -q '^sendy/' || fail "${file} does not contain a sendy/ directory. Is it the Sendy archive?"
+}
+
 ask_yes_no() {
   local prompt="$1" default="$2" answer hint
   if [ "${default}" = y ]; then hint="Y/n"; else hint="y/N"; fi
@@ -62,8 +68,8 @@ VERSION="${VERSION#sendy-}"
 
 step "Checking archive integrity"
 echo "Validating ${ARCHIVE}..."
-unzip -t "${ARCHIVE}" >/dev/null 2>&1 || fail "${ARCHIVE} is not a valid ZIP archive. Download the file again from https://sendy.co/get-updated."
-echo "Archive is a valid zip."
+validate_zip "${ARCHIVE}"
+echo "Archive is a valid Sendy zip."
 
 step "Confirm the version to build"
 while true; do
@@ -78,7 +84,7 @@ while true; do
       echo "${candidate} not found."
       continue
     fi
-    unzip -t "${candidate}" >/dev/null 2>&1 || fail "${candidate} is not a valid ZIP archive."
+    validate_zip "${candidate}"
     VERSION="${input}"
     ARCHIVE="${candidate}"
   fi
@@ -101,6 +107,9 @@ else
   LATEST=false
 fi
 
+if ! docker info >/dev/null 2>&1; then
+  fail "Docker is not running. Start Docker Desktop and try again."
+fi
 if ! docker buildx version >/dev/null 2>&1; then
   fail "docker buildx is not available. Install Docker Desktop with buildx enabled."
 fi
