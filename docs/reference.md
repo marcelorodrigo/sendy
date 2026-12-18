@@ -98,8 +98,8 @@ Logs go to stdout and stderr: `docker compose logs -f sendy`.
 | `X.Y.Z` | The image containing Sendy `X.Y.Z`. |
 
 The tag always equals the Sendy version inside. Pin a digest (`@sha256:...`) for reproducibility,
-since a tag can be republished. Only the current release is published, because sendy.co only
-serves the latest version a license is entitled to.
+since a tag can be republished. A `X.Y.Z` tag can be rebuilt for a fix; `latest` only moves when a
+release is published.
 
 The image carries OCI labels, so the version and source commit are inspectable:
 

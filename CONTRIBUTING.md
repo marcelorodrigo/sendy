@@ -46,11 +46,19 @@ with a fresh link, then dispatch the build:
 
 ```bash
 gh secret set SENDY_ARCHIVE_URL --body 'the_download_link_from_the_email'
+
+# build the current release and move latest
 gh workflow run check-sendy-release.yml
+
+# or build a specific version tag, optionally keeping latest where it is
+gh workflow run build-and-push.yml -f version=7.1.9
+gh workflow run build-and-push.yml -f version=7.1.9 -f update_latest=false
 ```
 
 The link is kept in a secret rather than a dispatch input so it is never shown in the run page or
-logs; the workflow passes it to the build as a BuildKit secret. It expires after 7 days.
+logs; the workflow passes it to the build as a BuildKit secret. It expires after 7 days, so the
+download link must be for the version being built — the build warns when that version is not the
+current release, and the archive's filename fails the build on a mismatch.
 
 Run it locally:
 
