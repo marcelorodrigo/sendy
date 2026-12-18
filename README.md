@@ -146,8 +146,8 @@ Ports, volumes, paths, the health check and the image contents are listed in the
 
 The tag always matches the Sendy version inside the image: `7.1.9` contains Sendy 7.1.9. For
 fully reproducible deployments, pin the digest (`marcelorodrigo/sendy@sha256:...`), because a
-tag can be republished with different image contents. Only the current release is published,
-because Sendy's download endpoint only serves the latest version a license is entitled to.
+tag can be republished with different image contents. A `X.Y.Z` tag can be rebuilt for a fix;
+`latest` only moves when a release is published.
 Browse all tags on [Docker Hub](https://hub.docker.com/r/marcelorodrigo/sendy/tags).
 
 ## Documentation

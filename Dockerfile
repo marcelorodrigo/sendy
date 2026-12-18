@@ -1,5 +1,5 @@
 # Stage 1: Download and extract Sendy, install supercronic
-FROM alpine:3.24.4 AS downloader
+FROM alpine:3.25.0 AS downloader
 RUN apk add --no-cache curl unzip
 WORKDIR /tmp
 
@@ -18,71 +18,24 @@ RUN set -e && \
     echo "${SUPERCRONIC_SHA256SUM}  $(basename "$SUPERCRONIC_URL")" | sha256sum -c - && \
     echo "Supercronic download verified."
 
-# Expected Sendy version, asserted against the actual download below
-ARG SENDY_VERSION
-
-# Download and extract Sendy using build secret
-RUN --mount=type=secret,id=SENDY_LICENSE_KEY \
-    set -e && \
-    report_download_failure() { \
-        echo "--- sendy.co response headers (safe subset) ---" >&2; \
-        grep -iE '^(content-type|content-length|content-disposition):' headers.txt >&2 || true; \
-        echo "--- First 200 bytes of the downloaded body (non-printables shown as '.') ---" >&2; \
-        head -c 200 sendy.zip 2>/dev/null | tr -c '[:print:]\n' '.' >&2 || true; \
-        echo "" >&2; \
-    } && \
-    if [ -z "$SENDY_VERSION" ]; then \
-        echo "ERROR: SENDY_VERSION build argument is required but was not provided." >&2 && \
-        echo "Pass it with: docker build --build-arg SENDY_VERSION=<X.Y.Z>" >&2 && \
+# Sendy archive to unpack, relative to the build context
+# (for example downloaded/sendy-7.2.zip)
+ARG SENDY_ARCHIVE
+COPY ${SENDY_ARCHIVE} /tmp/sendy.zip
+RUN set -e && \
+    echo "Extracting Sendy from ${SENDY_ARCHIVE}..." && \
+    if ! unzip -t /tmp/sendy.zip >/dev/null 2>&1; then \
+        echo "ERROR: ${SENDY_ARCHIVE} is not a valid ZIP archive." >&2 && \
         exit 1; \
     fi && \
-    echo "Downloading Sendy (expecting version ${SENDY_VERSION})..." && \
-    if ! curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 -D headers.txt -o sendy.zip "https://sendy.co/download/?license=$(cat /run/secrets/SENDY_LICENSE_KEY)"; then \
-        echo "ERROR: Failed to download Sendy. Please verify:" >&2 && \
-        echo "  - Your SENDY_LICENSE_KEY secret is correct" >&2 && \
-        echo "  - You have an active Sendy license" >&2 && \
-        echo "  - Network connectivity to sendy.co" >&2 && \
-        exit 1; \
-    fi && \
-    echo "Validating download..." && \
-    RESPONSE_TYPE=$(grep -i '^content-type:' headers.txt | tail -n1 | sed 's/^[^:]*:[[:space:]]*//; s/\r$//') && \
-    if [ "$RESPONSE_TYPE" != "application/zip" ]; then \
-        echo "ERROR: sendy.co responded with 'Content-Type: ${RESPONSE_TYPE}', not application/zip." >&2 && \
-        echo "This usually means the license key is invalid or expired, or sendy.co served" >&2 && \
-        echo "an error or challenge page instead of the archive (common for CI runner IPs)." >&2 && \
-        report_download_failure && \
-        exit 1; \
-    fi && \
-    if ! unzip -t sendy.zip >/dev/null 2>&1; then \
-        echo "ERROR: Downloaded file is not a valid ZIP archive." >&2 && \
-        echo "This usually means the license key is invalid or expired, or the download" >&2 && \
-        echo "was truncated or replaced by an error page." >&2 && \
-        report_download_failure && \
-        exit 1; \
-    fi && \
-    echo "Verifying downloaded version..." && \
-    ACTUAL_VERSION=$(grep -i 'content-disposition' headers.txt | grep -oiE 'sendy-[0-9]+(\.[0-9]+)+' | grep -oE '[0-9]+(\.[0-9]+)+' | head -n1) && \
-    if [ -z "$ACTUAL_VERSION" ]; then \
-        echo "ERROR: Could not determine the downloaded Sendy version from the response headers." >&2 && \
-        echo "Expected a 'Content-Disposition' header with a filename like 'sendy-X.Y.Z.zip'." >&2 && \
-        exit 1; \
-    fi && \
-    if [ "$ACTUAL_VERSION" != "$SENDY_VERSION" ]; then \
-        echo "ERROR: Version mismatch. Requested '${SENDY_VERSION}' but sendy.co served '${ACTUAL_VERSION}'." >&2 && \
-        echo "The download endpoint only serves the latest version your license is entitled to." >&2 && \
-        echo "Either build version '${ACTUAL_VERSION}', or upgrade the license to reach '${SENDY_VERSION}'." >&2 && \
-        exit 1; \
-    fi && \
-    echo "Verified: downloaded version ${ACTUAL_VERSION} matches requested version." && \
-    echo "Extracting Sendy..." && \
-    unzip -q sendy.zip && \
+    unzip -q /tmp/sendy.zip && \
     if [ ! -d "sendy" ]; then \
         echo "ERROR: Sendy directory not found after extraction." >&2 && \
-        echo "The downloaded ZIP file may be corrupted or invalid." >&2 && \
+        echo "The ZIP archive may be corrupted or invalid." >&2 && \
         exit 1; \
     fi && \
-    rm sendy.zip headers.txt && \
-    echo "Sendy download complete (version ${ACTUAL_VERSION})."
+    rm /tmp/sendy.zip && \
+    echo "Sendy archive unpacked."
 
 # Stage 2: Final image
 FROM serversideup/php:8.6-fpm-apache-v5.2.4

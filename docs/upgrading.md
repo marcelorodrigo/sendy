@@ -74,9 +74,8 @@ services:
     # or: marcelorodrigo/sendy@sha256:...
 ```
 
-The tag is the Sendy version inside the image. Pin only versions that sendy.co still serves to
-your license: older releases are not rebuilt, and their tags were published while they were
-current.
+The tag is the Sendy version inside the image. Pin versions that sendy.co still serves to your
+license: a version tag is only rebuilt when the maintainer has a download link for that version.
 
 ## If something goes wrong
 
