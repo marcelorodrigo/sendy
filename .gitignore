@@ -11,5 +11,5 @@ Desktop.ini
 *.swo
 *.iml
 # Local Sendy download (sendy-VERSION.zip)
-downloaded/
+downloaded/*.zip
 sendy.zip

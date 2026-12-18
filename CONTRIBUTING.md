@@ -38,7 +38,7 @@ docker build \
   -t "my-sendy:${SENDY_VERSION}" .
 ```
 
-Current version: <https://gateway.sendy.co/version-checker>. Never commit `downloaded/`. The zip
+Current version: <https://gateway.sendy.co/version-checker>. Never commit zips in `downloaded/`. The zip
 path must be relative to the repository because `COPY` reads it from the build context; the zip
 only lands in the discarded downloader stage, not in the final image.
 
@@ -46,7 +46,7 @@ only lands in the discarded downloader stage, not in the final image.
 
 Releases are built from your machine. Sendy's emailed links are single-use (a repeat request
 returns HTTP 410) and expire after 7 days, so there is no unattended CI download. Keep the zips in
-`downloaded/` (gitignored) so the same version can be rebuilt later without another link.
+`downloaded/` (its zips are gitignored) so the same version can be rebuilt later without another link.
 
 ```bash
 # save the emailed zip as downloaded/sendy-7.2.zip, then run:
