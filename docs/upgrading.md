@@ -31,6 +31,8 @@ Changes to the packaging rather than to Sendy. Newest first.
 
 | Change | Action |
 |--------|--------|
+| The base image moved to PHP 8.6. Sendy itself is unchanged. | Nothing: no configuration changes, and the database does not migrate again. As after any upgrade, send one test campaign. |
+| The base image fixes a `fpm-apache` security hole ([GHSA-rvhf-q83r-h97r](https://github.com/serversideup/docker-php/security/advisories/GHSA-rvhf-q83r-h97r)): any URL starting with `/healthcheck/` ran the rest of the path as a PHP file, by absolute path, skipping the document root and `.htaccess`. | Nothing; this image includes the fix. Pull it if you run an earlier tag. |
 | The container publishes HTTP on `8080` and HTTPS on `8443`; earlier documentation also mapped `443:8443` although the image serves plain HTTP there unless `SSL_MODE` is set. | Publish `8080` only and terminate TLS in a reverse proxy, or set `SSL_MODE` explicitly. See [Reverse proxy](reverse-proxy.md). |
 | `TRUSTED_PROXY` defaults to `cloudflare`. | Behind your own proxy, set `TRUSTED_PROXY=local`, or Sendy records the proxy's IP instead of the visitor's. |
 | `locale` is a declared volume. | Mount it if you use custom translations, or the container's own copy is used. |

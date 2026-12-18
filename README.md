@@ -24,7 +24,7 @@ without sacrificing deliverability.
 - ✅ **Validation**: Required configuration validation on start-up to prevent mistakes
 - 🌐 **Web Server Features**: `.htaccess` support with `mod_rewrite` enabled
 - 📦 **PHP Extensions**: All PHP extensions required by Sendy installed and enabled
-- 🚀 **Latest PHP**: PHP 8.5 with opcache enabled
+- 🚀 **Latest PHP**: PHP 8.6 with opcache enabled
 - 💾 **Volume Support**: Support for `/var/www/html/uploads` and `/var/www/html/locale` volumes
 - 🌍 **Translations**: Support for custom Sendy translations
 - 🏗️ **Multi-Architecture**: `amd64` and `arm64` native support

@@ -81,8 +81,8 @@ docker inspect --format '{{json .State.Health}}' $(docker compose ps -q sendy)
 
 | Component | Version |
 |-----------|---------|
-| Base image | `serversideup/php:8.5-fpm-apache` |
-| PHP | 8.5, with `opcache` enabled and `gettext` + `calendar` compiled in |
+| Base image | `serversideup/php:8.6-fpm-apache` |
+| PHP | 8.6, with `opcache` enabled and `gettext` + `calendar` compiled in |
 | Web server | Apache with `mod_rewrite` and `.htaccess` support, PHP-FPM behind it |
 | Init | s6 overlay, supervising Apache, PHP-FPM and supercronic |
 | Scheduler | supercronic |
