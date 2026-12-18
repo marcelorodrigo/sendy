@@ -105,7 +105,7 @@ else
   LATEST_DEFAULT=n
   echo "Note: ${VERSION} is not the current Sendy release (${CURRENT_VERSION:-unknown})."
 fi
-if ask_yes_no "Also move the latest tag to ${VERSION}?" "${LATEST_DEFAULT}"; then
+if ask_yes_no "Do you want also to rebuild the latest tag?" "${LATEST_DEFAULT}"; then
   LATEST=true
 else
   LATEST=false
