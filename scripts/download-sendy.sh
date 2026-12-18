@@ -3,7 +3,7 @@
 #
 # Usage:
 #   SENDY_ARCHIVE_URL='<link from email>' SENDY_VERSION=X.Y.Z \
-#     .github/scripts/download-sendy.sh [sendy.zip]
+#     scripts/download-sendy.sh [sendy.zip]
 #
 # Sendy's emailed download links are single-use and expire after 7 days, so
 # fetch the archive once and share the file. The URL is never printed.

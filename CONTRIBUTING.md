@@ -7,13 +7,16 @@ fixes; the image itself is intentionally small.
 
 | Path | Purpose |
 |------|---------|
-| `Dockerfile` | Downloads Sendy (download link as a build secret), installs the base image, extensions and supercronic |
+| `Dockerfile` | Unpacks Sendy (archive as a build secret), installs the base image, extensions and supercronic |
 | `includes/config.php` | Maps the container's environment onto Sendy's configuration |
 | `entrypoint.d/` | Startup validation before the web server |
 | `s6-rc.d/`, `user-bundles.d/` | s6 services, including supercronic |
 | `sendy.crontab` | Background job schedule |
 | `examples/` | Compose files used by the documentation |
 | `docs/` | User documentation |
+| `scripts/release.sh` | Builds, smoke-tests and publishes a release from a local archive |
+| `scripts/download-sendy.sh` | Downloads and validates the Sendy archive from a download link |
+| `scripts/smoke-test.sh` | Boots an image and checks health, config validation and services |
 | `.github/scripts/check-docs.sh` | Documentation checks run in CI |
 
 ## Building the image
@@ -27,43 +30,47 @@ git clone https://github.com/marcelorodrigo/sendy.git
 cd sendy
 
 export SENDY_ARCHIVE_URL='the_download_link_from_the_email'
-export SENDY_VERSION=7.1.9   # the version the link downloads
+export SENDY_VERSION=7.2.0   # the version the link downloads
+mkdir -p archives
 
-bash .github/scripts/download-sendy.sh sendy.zip
+bash scripts/download-sendy.sh "archives/sendy-${SENDY_VERSION}.zip"
 
 docker build \
   --build-arg SENDY_VERSION="${SENDY_VERSION}" \
-  --secret id=SENDY_ARCHIVE_FILE,src=sendy.zip \
+  --secret "id=SENDY_ARCHIVE_FILE,src=archives/sendy-${SENDY_VERSION}.zip" \
   -t "my-sendy:${SENDY_VERSION}" .
 ```
 
 The download script refuses to continue if the archive's filename reports a version other than the
 requested one. Current version: <https://gateway.sendy.co/version-checker>. Never commit a download
-link or `sendy.zip`, and never pass the link as a build argument — build arguments end up in image
+link or `archives/`, and never pass the link as a build argument — build arguments end up in image
 history, build secrets do not.
 
-### Publishing a release from CI
+### Publishing a release
 
-Only manual builds are possible while Sendy requires an emailed link. Update the repository secret
-with a fresh link, then dispatch the build:
+Releases are built from your machine. Sendy's emailed links are single-use (a repeat request
+returns HTTP 410) and expire after 7 days, so there is no unattended CI download. Keep the archive
+in `archives/` (gitignored) so the same version can be rebuilt later without another link.
 
 ```bash
-gh secret set SENDY_ARCHIVE_URL --body 'the_download_link_from_the_email'
+# first time: request a fresh link from https://sendy.co/get-updated
+export SENDY_ARCHIVE_URL='the_download_link_from_the_email'
 
-# build the current release and move latest
-gh workflow run check-sendy-release.yml
+# build, smoke-test and push; latest moves only if the version is the current release
+scripts/release.sh 7.2.0
 
-# or build a specific version tag, optionally keeping latest where it is
-gh workflow run build-and-push.yml -f version=7.1.9
-gh workflow run build-and-push.yml -f version=7.1.9 -f update_latest=false
+# rebuild an existing tag without moving latest
+scripts/release.sh 7.1.9 --no-latest
+
+# force latest to move, or skip the local smoke test
+scripts/release.sh 7.2.0 --latest
+scripts/release.sh 7.2.0 --skip-smoke
 ```
 
-The link is kept in a secret rather than a dispatch input so it is never shown in the run page or
-logs. Because the link is single-use, the workflow downloads the archive once in a `prepare` job
-and both architectures build from that staged copy. It expires after 7 days and is consumed by a
-single download (a repeat request returns HTTP 410), so the link must be for the version being
-built — the build warns when that version is not the current release, and the archive's filename
-fails the build on a mismatch.
+`release.sh` needs Docker with buildx and a `docker login` that can push to Docker Hub. It builds
+`linux/amd64` and `linux/arm64` in one buildx call; on Apple Silicon arm64 is native and amd64 is
+emulated (enable Rosetta in Docker Desktop for speed), on Intel the reverse. The script creates a
+`docker-container` builder named `sendy-builder` if one does not exist.
 
 Run it locally:
 
@@ -99,8 +106,9 @@ bash .github/scripts/check-docs.sh
 
 It verifies that relative links and their anchors resolve, that every `getenv()` in
 `includes/config.php` appears in both `docs/reference.md` and the README's configuration table, and
-that the example Compose files are valid. The same script runs on pull requests; CI also builds both
-architectures and boots the container.
+that the example Compose files are valid. The same script runs on pull requests. The image itself
+is verified by `scripts/smoke-test.sh`, which `scripts/release.sh` runs against a host-architecture
+build before pushing.
 
 ## Pull requests
 
@@ -108,8 +116,8 @@ architectures and boots the container.
   documentation exists to describe the packaging change.
 - Describe what breaks for an existing installation, if anything, and add it to
   [the image change list](docs/upgrading.md#what-changed-in-this-image).
-- Docker behaviour is best verified by building and running, not by reading: the smoke test in
-  `.github/workflows/pr-build.yml` is a good description of what "working" means.
+- Docker behaviour is best verified by building and running, not by reading: `scripts/smoke-test.sh`
+  is a good description of what "working" means.
 
 ## Reporting a bug
 

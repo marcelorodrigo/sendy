@@ -21,9 +21,9 @@ RUN set -e && \
 # Expected Sendy version, asserted against the staged archive by the caller
 ARG SENDY_VERSION
 
-# Unpack the Sendy archive staged as a build secret. Sendy's emailed download
-# links are single-use, so the archive is fetched once (see
-# .github/scripts/download-sendy.sh) and shared between builds.
+# Unpack the Sendy archive staged as a build secret. The archive is downloaded
+# once and kept locally (see scripts/download-sendy.sh and scripts/release.sh)
+# because Sendy's emailed links are single-use.
 RUN --mount=type=secret,id=SENDY_ARCHIVE_FILE \
     set -e && \
     if [ -z "$SENDY_VERSION" ]; then \
@@ -33,7 +33,7 @@ RUN --mount=type=secret,id=SENDY_ARCHIVE_FILE \
     fi && \
     if [ ! -s /run/secrets/SENDY_ARCHIVE_FILE ]; then \
         echo "ERROR: SENDY_ARCHIVE_FILE build secret is missing or empty." >&2 && \
-        echo "Download the archive with .github/scripts/download-sendy.sh and pass it as that secret." >&2 && \
+        echo "Download the archive with scripts/download-sendy.sh and pass it as that secret." >&2 && \
         exit 1; \
     fi && \
     cp /run/secrets/SENDY_ARCHIVE_FILE sendy.zip && \
